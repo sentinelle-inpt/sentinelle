@@ -1,0 +1,39 @@
+# Who must approve changes to each folder (see TEAM.md). Each part has its author AND its reviewer as owners,
+# because GitHub never lets authors approve their own pull request.
+# TODO (Morad): when Houdaifa sends his username, add @his-username to the 3 "processing" lines and the 2 "analytics" lines.
+
+# Manager (Morad) + M1 Hanaa: everything not listed below (README, docs, scripts...)
+*                                            @moratodotcom-ux @hanaadaoudiamoa
+/.github/                                    @moratodotcom-ux @hanaadaoudiamoa
+/contracts/                                  @hanaadaoudiamoa @moratodotcom-ux @aitahmedhibatouallah-debug @yahyajada1-ctrl
+
+# M1 Hanaa: backend and infrastructure — reviewer Yahya
+/backend/                                    @hanaadaoudiamoa @yahyajada1-ctrl
+/docker-compose.yml                          @hanaadaoudiamoa @yahyajada1-ctrl
+/infrastructure/docker/                      @hanaadaoudiamoa @yahyajada1-ctrl
+
+# M2 Boudli: frontend — reviewer Hanaa
+/frontend/                                   @boudli52 @hanaadaoudiamoa
+
+# M3 Morad: acquisition — reviewer Hibattullah
+/data-engine/data_engine/acquisition/        @moratodotcom-ux @aitahmedhibatouallah-debug
+/data-engine/mcp_server.py                   @moratodotcom-ux @aitahmedhibatouallah-debug
+/data-engine/tests/test_acquisition.py       @moratodotcom-ux @aitahmedhibatouallah-debug
+/infrastructure/demo-sites/                  @moratodotcom-ux @aitahmedhibatouallah-debug
+
+# M4 Hibattullah: processing and storage — reviewer Houdaifa (Morad until Houdaifa's username is added)
+/data-engine/data_engine/processing/         @aitahmedhibatouallah-debug @moratodotcom-ux
+/data-engine/data_engine/common/             @aitahmedhibatouallah-debug @moratodotcom-ux
+/data-engine/tests/test_processing.py        @aitahmedhibatouallah-debug @moratodotcom-ux
+
+# M5 Houdaifa: analytics — reviewer Yahya (add Houdaifa as owner here)
+/data-engine/data_engine/analytics/          @yahyajada1-ctrl @moratodotcom-ux
+/data-engine/tests/test_analytics.py         @yahyajada1-ctrl @moratodotcom-ux
+
+# M6 Yahya: reporting, screens, end-to-end — reviewer Hanaa
+/data-engine/data_engine/reporting/          @yahyajada1-ctrl @hanaadaoudiamoa
+/data-engine/tests/test_reporting.py         @yahyajada1-ctrl @hanaadaoudiamoa
+/frontend/src/features/analysis/             @yahyajada1-ctrl @boudli52 @hanaadaoudiamoa
+/frontend/src/features/reports/              @yahyajada1-ctrl @boudli52 @hanaadaoudiamoa
+/backend/tests/test_e2e.py                   @yahyajada1-ctrl @hanaadaoudiamoa
+/docs/demo-script.md                         @yahyajada1-ctrl @moratodotcom-ux
