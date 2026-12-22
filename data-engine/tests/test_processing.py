@@ -10,6 +10,7 @@ from data_engine.processing.matching import canonical_names
     ("8 999 MAD", 8999.0), ("8 950 DH", 8950.0), ("£51.77", 51.77), ("$1,299.00", 1299.0),
     ("1.299,00 €", 1299.0), ("12,50", 12.5), ("Prix sur demande", None), ("", None), (None, None),
     ("1.299 €", 1299.0), ("8.999 MAD", 8999.0), ("12.50", 12.5), ("0.999", 0.999),
+    ("£53.74", 53.74), ("$1033.99", 1033.99), ("$999", 999.0),      # real: books.toscrape.com, webscraper.io
 ])
 def test_parse_price(raw, expected):
     assert parse_price(raw) == expected
