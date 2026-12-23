@@ -12,8 +12,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY contracts/ /app/contracts/
 COPY data-engine/ /app/data-engine/
+COPY llm/ /app/llm/
+COPY agents/ /app/agents/
 COPY backend/ /app/backend/
-RUN pip install -e /app/contracts -e "/app/data-engine[test]" -e "/app/backend[test]" \
+RUN pip install --upgrade pip && pip install -e /app/contracts -e "/app/data-engine[test]" -e /app/llm -e /app/agents -e "/app/backend[test]" \
     && playwright install --with-deps chromium
 
 WORKDIR /app/backend

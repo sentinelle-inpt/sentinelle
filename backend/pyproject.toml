@@ -4,14 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentinelle-backend"
-version = "2.0.0a0"
+version = "2.0.0a1"
 description = "FastAPI backend + Celery orchestration (owner: M1)."
 requires-python = ">=3.11"
 dependencies = [
-  "sentinelle-contracts", "sentinelle-data-engine",
+  "sentinelle-contracts", "sentinelle-data-engine", "sentinelle-llm", "sentinelle-agents",
   "fastapi>=0.115", "uvicorn[standard]>=0.30", "sqlalchemy>=2.0", "psycopg[binary]>=3.2",
   "pyjwt>=2.9", "bcrypt>=4.2", "email-validator>=2.2", "python-multipart>=0.0.9",
   "celery[redis]>=5.4", "alembic>=1.13", "pydantic-settings>=2.4", "httpx>=0.27", "defusedxml>=0.7",
+  "pgvector>=0.3", "cryptography>=43", "authlib>=1.3", "mcp>=1.10",
+  "prometheus-client>=0.21", "sentry-sdk>=2.14",
+  "opentelemetry-sdk>=1.27", "opentelemetry-exporter-otlp-proto-http>=1.27",
+  "opentelemetry-instrumentation-fastapi>=0.48b0", "opentelemetry-instrumentation-celery>=0.48b0",
+  "opentelemetry-instrumentation-sqlalchemy>=0.48b0",
 ]
 
 [project.optional-dependencies]

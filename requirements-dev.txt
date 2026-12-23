@@ -1,5 +1,7 @@
 -e ./contracts
 -e ./data-engine[test]
+-e ./llm
+-e ./agents
 -e ./backend[test]
 ruff>=0.17
 mypy>=1.13

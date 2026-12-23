@@ -24,7 +24,8 @@ x-python-env: &python-env
 x-python-image: &python-image
   image: sentinelle-v2-python
   build: { context: ., dockerfile: infrastructure/docker/python.Dockerfile }
-  volumes: ["./backend:/app/backend", "./data-engine:/app/data-engine", "./contracts:/app/contracts"]
+  volumes: ["./backend:/app/backend", "./data-engine:/app/data-engine", "./contracts:/app/contracts",
+            "./llm:/app/llm", "./agents:/app/agents"]
 
 services:
   postgres:                             # pgvector build: Phase 4 needs the extension
