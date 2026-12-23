@@ -6,7 +6,7 @@ from celery import Celery
 from .core.config import settings
 
 celery_app = Celery("sentinelle", broker=settings.broker_url, backend=settings.broker_url,
-                    include=["app.pipeline"])
+                    include=["app.pipeline", "app.agents"])
 celery_app.conf.update(
     task_always_eager=settings.celery_eager,
     task_acks_late=True,                 # a crashed worker does not lose the task

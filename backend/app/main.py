@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import auth, executions, fx, projects
+from .api import agents, auth, executions, fx, projects
 from .core.config import settings
 from .core.db import check_database
 
@@ -23,6 +23,7 @@ app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(executions.router)
 app.include_router(fx.router)
+app.include_router(agents.router)
 
 
 @app.get("/api/health", tags=["health"])

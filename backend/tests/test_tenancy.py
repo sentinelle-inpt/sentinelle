@@ -1,6 +1,6 @@
 """Two organisations, two isolation layers. A new tenant-owned table is covered automatically."""
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from sqlalchemy import create_engine, func, inspect, select, text
@@ -59,9 +59,32 @@ def _populate(make, n):
         ):
             db.add_all(batch)
             db.flush()
+        _fill_the_rest(db)
         db.execute(m.report_results.insert().values(report_id=r, analysis_result_id=a))
         db.commit()
     return {"org": org, "user": u, "project": p, "workspace": w}
+
+
+def _fill_the_rest(db):
+    """One row in every tenant-owned table that has none yet, so that a new table needs no change here."""
+    samples = {str: "x", int: 1, float: 1.0, bool: True, dict: {}, list: [], date: date(2026, 12, 21), bytes: b"x", object: {}, uuid.UUID: uuid.uuid4()}
+    by_table = {mp.local_table.name: mp.class_ for mp in Base.registry.mappers}
+    for table in Base.metadata.sorted_tables:
+        model = by_table.get(table.name)
+        if model not in OWNED or db.scalar(select(func.count()).select_from(model)):
+            continue
+        values = {}
+        for column in table.columns:
+            if column.name in ("id", "organisation_id") or column.default is not None or (column.nullable and not column.foreign_keys):
+                continue
+            if column.foreign_keys:
+                values[column.name] = db.scalar(select(by_table[next(iter(column.foreign_keys)).column.table.name]).limit(1)).id \
+                    if next(iter(column.foreign_keys)).column.table is not table else None
+            else:
+                kind = column.type.python_type
+                values[column.name] = m.now() if kind is datetime else samples[kind]
+        db.add(model(**values))
+        db.flush()
 
 
 @pytest.mark.parametrize("model", OWNED, ids=lambda x: x.__name__)

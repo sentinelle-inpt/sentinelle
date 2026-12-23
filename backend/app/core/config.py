@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     demo_site_url: str = "http://demo-sites"
     ssrf_allow_hosts: str = ""
     allow_registration: bool = True
+    agent_max_cost_usd: float = Field(default=1.0, ge=0)      # spending cap of a single agent run
 
     @field_validator("cors_origins", mode="before")
     @classmethod
