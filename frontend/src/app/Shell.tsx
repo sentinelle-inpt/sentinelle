@@ -126,7 +126,7 @@ export default function Shell() {
           <Breadcrumbs />
           <div className="ms-auto flex items-center gap-1">
             <Button variant="secondary" className="px-3 font-normal text-muted-foreground" onClick={() => setPalette(true)}>
-              <Search /><span className="hidden sm:inline">{t("palette.open")}</span>
+              <Search /><span className="sr-only sm:not-sr-only">{t("palette.open")}</span>
               <kbd className="hidden rounded border bg-muted px-1.5 text-xs sm:inline">Ctrl K</kbd>
             </Button>
             <LanguageMenu />

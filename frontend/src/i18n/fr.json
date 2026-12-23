@@ -114,7 +114,11 @@
     "scope": "Périmètre",
     "save": "Enregistrer une nouvelle version",
     "history": "Historique des versions",
-    "sources": "Sources"
+    "sources": "Sources",
+    "rules": "Règles d’extraction",
+    "saveRules": "Enregistrer les règles",
+    "needsRules": "règles manquantes",
+    "needsRulesHint": "Une page doit avoir des règles d’extraction avant de lancer une exécution. Les flux RSS n’en ont pas besoin."
   },
   "runs": {
     "history": "Historique",
@@ -299,6 +303,137 @@
     "up": "hausse",
     "down": "baisse",
     "unchanged": "inchangé",
-    "currency_changed": "devise modifiée"
+    "currency_changed": "devise modifiée",
+    "done": "terminé",
+    "waiting": "en attente"
+  },
+  "start": {
+    "describe": "Décrivez ce que vous voulez suivre",
+    "objectiveHint": "Indiquez le marché, les pays et les concurrents que vous connaissez. Vous vérifiez chaque proposition avant toute collecte.",
+    "placeholder": "Suivre les prix des ordinateurs portables au Maroc et en France et repérer où nous sommes plus chers",
+    "propose": "Proposer un plan",
+    "budget": "Dépenses d’IA ce mois-ci : {{spent}} sur {{budget}}",
+    "aiOff": "Les suggestions par IA sont désactivées. Partez d’un modèle ou configurez tout à la main ; un administrateur peut les activer.",
+    "templates": "Ou partez d’un modèle",
+    "manual": "Tout configurer à la main",
+    "use": "Utiliser ce modèle",
+    "demo": "Démo : données fictives",
+    "noSources": "Sources à ajouter"
+  },
+  "plan": {
+    "title": "Vérifier le plan",
+    "working": "Préparation du plan. Cela peut prendre quelques minutes.",
+    "restart": "Modifier l’objectif",
+    "warnings": "À noter",
+    "edit": "Modifier",
+    "restore": "Rétablir",
+    "add": "Ajouter",
+    "none": "Rien pour le moment.",
+    "untitled": "Nouvelle ligne",
+    "unverified": "Proposé par l’IA et pas encore vérifié. Confirmez que chaque élément existe.",
+    "scheduleLater": "Enregistrée avec le projet. Les exécutions automatiques ne sont pas encore disponibles : lancez-les vous-même.",
+    "fill": "À remplir : {{fields}}",
+    "wrongMetric": "Cette mesure n’est plus collectée. Modifiez ou retirez cette ligne.",
+    "kept": "{{kept}} lignes gardées sur {{total}}",
+    "create": "Créer le projet",
+    "already": "Ce plan est déjà devenu un projet.",
+    "open": "Ouvrir le projet",
+    "lastDays": "{{days}} derniers jours",
+    "metric": "Mesuré",
+    "variant": "Variante",
+    "variantHint": "Mesuré : utilisable dans les graphiques. Variante : les offres ne sont comparées que si cette valeur est identique.",
+    "namesEntity": "nomme l’élément",
+    "addAttribute": "Ajouter un attribut",
+    "byHint": "Un ou deux parmi : competitor, entity, variant, country, day, week, month"
+  },
+  "planKind": {
+    "scope": "Périmètre",
+    "competitor": "Concurrents",
+    "entity_type": "Ce qui est comparé",
+    "source": "Sources",
+    "news_query": "Recherches d’actualités",
+    "keyword": "Mots-clés",
+    "kpi": "Indicateurs clés",
+    "analysis": "Analyses",
+    "chart": "Graphiques",
+    "schedule": "Fréquence de collecte"
+  },
+  "planField": {
+    "countries": "Pays (codes comme MA, FR)",
+    "languages": "Langues (codes comme fr, en)",
+    "currency": "Devise (code comme MAD)",
+    "timezone": "Fuseau horaire",
+    "last_days": "Période, en jours",
+    "name": "Nom",
+    "website": "Site web",
+    "url": "URL",
+    "source_type": "Type",
+    "competitor": "Concurrent",
+    "country": "Pays (code comme MA)",
+    "query": "Texte recherché",
+    "language": "Langue (code comme fr)",
+    "text": "Mot-clé",
+    "label": "Libellé",
+    "metric": "Mesure",
+    "aggregation": "Calcul",
+    "module": "Analyse",
+    "title": "Titre",
+    "chart": "Type de graphique",
+    "by": "Répartir par",
+    "frequency": "Fréquence",
+    "hour": "Heure",
+    "minute": "Minute",
+    "attributes": "Attributs",
+    "ignore_words": "Mots à ignorer lors du rapprochement"
+  },
+  "attributeType": {
+    "string": "Texte court",
+    "number": "Nombre",
+    "quantity": "Quantité avec unité",
+    "money": "Prix",
+    "enum": "Choix",
+    "date": "Date",
+    "boolean": "Oui ou non",
+    "url": "Lien",
+    "text": "Texte long"
+  },
+  "aggregation": {
+    "avg": "moyenne",
+    "min": "minimum",
+    "max": "maximum",
+    "median": "médiane",
+    "count": "nombre",
+    "latest": "dernière valeur"
+  },
+  "chartType": {
+    "line": "Courbe",
+    "bar": "Barres",
+    "heatmap": "Carte de chaleur",
+    "table": "Tableau"
+  },
+  "frequency": {
+    "hourly": "Toutes les heures",
+    "daily": "Tous les jours",
+    "weekly": "Toutes les semaines",
+    "monthly": "Tous les mois"
+  },
+  "agents": {
+    "title": "Activité de l’IA",
+    "cost": "{{tokens}} jetons · {{cost}}"
+  },
+  "agent": {
+    "planner": "Planificateur"
+  },
+  "agentStep": {
+    "propose": "Rédiger une proposition",
+    "check": "Vérifier chaque ligne",
+    "plan": "Appeler le modèle"
+  },
+  "stepKind": {
+    "step": "Étape",
+    "llm": "Modèle",
+    "tool": "Outil",
+    "approval": "Validation",
+    "error": "Erreur"
   }
 }

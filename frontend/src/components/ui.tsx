@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn";
 
-export { fmtDate, fmtNum, fmtPercent } from "../lib/format";
+export { fmtDate, fmtNum, fmtPercent, fmtUsd } from "../lib/format";
 
 export const buttonStyles = cva(
   "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
@@ -46,19 +46,19 @@ const TONE = {
   info: "bg-info-soft text-info", accent: "bg-accent text-accent-foreground", neutral: "bg-muted text-muted-foreground",
 };
 const STATUS: Record<string, keyof typeof TONE> = {
-  completed: "success", succeeded: "success", in_stock: "success", rising: "success",
+  completed: "success", done: "success", waiting: "warning", succeeded: "success", in_stock: "success", rising: "success",
   partially_completed: "warning", partial: "warning", on_order: "warning", on_request: "warning", down: "warning", currency_changed: "warning",
   failed: "danger", out_of_stock: "danger", falling: "danger", running: "info", active: "accent", new: "accent",
 };
 
+export function Tag({ tone = "neutral", children }: { tone?: keyof typeof TONE; children: ReactNode }) {
+  return <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", TONE[tone])}>{children}</span>;
+}
+
 export function Badge({ value }: { value?: string | null }) {
   const { t } = useTranslation();
   if (!value) return <span className="text-muted-foreground">—</span>;
-  return (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", TONE[STATUS[value] ?? "neutral"])}>
-      {t(`status.${value}`, { defaultValue: value.replace(/_/g, " ") })}
-    </span>
-  );
+  return <Tag tone={STATUS[value]}>{t(`status.${value}`, { defaultValue: value.replace(/_/g, " ") })}</Tag>;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

@@ -50,7 +50,7 @@ test("command palette opens with the keyboard and finds a project", async ({ pag
   await login(page, "en", "light");
   await page.keyboard.press("Control+k");
   await page.keyboard.type("smartphones");
-  await expect(page.getByRole("option", { name: /Smartphones/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Smartphones.*\(demo\)/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
 });
@@ -58,8 +58,26 @@ test("command palette opens with the keyboard and finds a project", async ({ pag
 test("small screens use a menu drawer", async ({ page }) => {
   await login(page, "en", "light");
   await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByRole("button", { name: "Search" })).toBeVisible();      // icon only: still has a name
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Projects" }).click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("a project can start from a template, whatever the AI settings", async ({ page }) => {
+  await login(page, "en", "light");
+  await page.goto("/projects/new");
+  const use = page.getByRole("button", { name: /^Use this template: SaaS/ });
+  await expect(use).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" ")}`)).toEqual([]);
+  await use.click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}\/configuration$/);
+  await expect(page.getByRole("cell", { name: "Tasklane pricing", exact: true })).toBeVisible();
+  const id = page.url().split("/")[4];
+  const token = await page.evaluate(() => localStorage.getItem("sentinelle.token"));
+  const removed = await page.request.delete(`/api/projects/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(removed.status()).toBe(204);                                  // leaves the demo account as it was
 });

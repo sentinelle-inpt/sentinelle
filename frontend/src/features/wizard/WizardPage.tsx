@@ -1,4 +1,4 @@
-// 5-step project creation wizard (owner: M2):
+// Project creation by hand, in 5 steps (owner: M2):
 // 1 General information · 2 Objectives · 3 Research configuration · 4 Data sources · 5 Review and launch
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,8 +39,8 @@ export default function WizardPage() {
   const config = (): ConfigSettings => ({
     objective,
     collection: { topics: split(research.topics), keywords: split(research.keywords), geography: research.geography || null,
-                  language: research.language || null, time_range_days: null, max_items_per_source: 200 },
-    analysis: { modules: modules as NonNullable<ConfigSettings["analysis"]>["modules"], currency: research.currency },
+                  language: research.language || null, time_range_days: null, news_must_match: false, timezone: "UTC", max_items_per_source: 200 },
+    analysis: { modules: modules as NonNullable<ConfigSettings["analysis"]>["modules"], currency: research.currency, near_cheapest_pct: 2, max_rate_age_days: 10 },
   });
 
   function addSource() {

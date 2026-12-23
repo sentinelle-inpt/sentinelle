@@ -143,6 +143,66 @@
         }
       }
     },
+    "/api/templates": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Templates",
+        "description": "Ready-made configurations. The address of the demo pages is filled in.",
+        "operationId": "list_templates_api_templates_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectTemplate"
+                  },
+                  "title": "Response List Templates Api Templates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects": {
       "get": {
         "tags": [
@@ -874,6 +934,89 @@
       }
     },
     "/api/projects/{project_id}/sources/{source_id}": {
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Update Source",
+        "operationId": "update_source_api_projects__project_id__sources__source_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "projects"
@@ -1757,6 +1900,657 @@
         }
       }
     },
+    "/api/fx/rates": {
+      "get": {
+        "tags": [
+          "exchange rates"
+        ],
+        "summary": "List Rates",
+        "operationId": "list_rates_api_fx_rates_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FxRate"
+                  },
+                  "title": "Response List Rates Api Fx Rates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fx/import": {
+      "post": {
+        "tags": [
+          "exchange rates"
+        ],
+        "summary": "Import Rates",
+        "description": "CSV with the columns day (2026-12-21), base, quote, rate, source.",
+        "operationId": "import_rates_api_fx_import_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_rates_api_fx_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fx/ecb": {
+      "post": {
+        "tags": [
+          "exchange rates"
+        ],
+        "summary": "Download",
+        "operationId": "download_api_fx_ecb_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List Agents",
+        "operationId": "list_agents_api_agents_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentOut"
+                  },
+                  "title": "Response List Agents Api Agents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-runs": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List Runs",
+        "operationId": "list_runs_api_agent_runs_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunOut"
+                  },
+                  "title": "Response List Runs Api Agent Runs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-runs/{run_id}": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Read Run",
+        "operationId": "read_run_api_agent_runs__run_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Create Plan",
+        "operationId": "create_plan_api_plans_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectiveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans/{run_id}": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Read Plan",
+        "operationId": "read_plan_api_plans__run_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans/{run_id}/project": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Accept Plan",
+        "description": "The reviewed plan becomes a project with configuration version 1.",
+        "operationId": "accept_plan_api_plans__run_id__project_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/llm/status": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Llm Status",
+        "operationId": "llm_status_api_llm_status_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-organisation-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organisation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -1783,6 +2577,97 @@
   },
   "components": {
     "schemas": {
+      "AcceptIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "industry": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Industry",
+            "default": ""
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "items"
+        ],
+        "title": "AcceptIn"
+      },
+      "AgentOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "max_seconds": {
+            "type": "integer",
+            "title": "Max Seconds"
+          },
+          "max_tokens": {
+            "type": "integer",
+            "title": "Max Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purpose",
+          "tools",
+          "permissions",
+          "max_seconds",
+          "max_tokens"
+        ],
+        "title": "AgentOut"
+      },
+      "AnalysisItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "analysis",
+            "title": "Kind",
+            "default": "analysis"
+          },
+          "module": {
+            "$ref": "#/components/schemas/AnalysisType"
+          }
+        },
+        "type": "object",
+        "required": [
+          "module"
+        ],
+        "title": "AnalysisItem"
+      },
       "AnalysisResultOut": {
         "properties": {
           "id": {
@@ -1830,8 +2715,23 @@
           },
           "currency": {
             "type": "string",
+            "pattern": "^[A-Z]{3}$",
             "title": "Currency",
             "default": "MAD"
+          },
+          "near_cheapest_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Near Cheapest Pct",
+            "default": 2.0
+          },
+          "max_rate_age_days": {
+            "type": "integer",
+            "maximum": 366.0,
+            "minimum": 0.0,
+            "title": "Max Rate Age Days",
+            "default": 10
           }
         },
         "type": "object",
@@ -1847,6 +2747,102 @@
           "trend_detection"
         ],
         "title": "AnalysisType"
+      },
+      "AttributeSpec": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "quantity",
+              "money",
+              "enum",
+              "date",
+              "boolean",
+              "url",
+              "text"
+            ],
+            "title": "Type",
+            "default": "string"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "units": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Units"
+          },
+          "vocabulary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vocabulary"
+          },
+          "values": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "metric": {
+            "type": "boolean",
+            "title": "Metric",
+            "default": false
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "AttributeSpec",
+        "description": "One property of an entity and how to normalise it."
+      },
+      "Body_import_rates_api_fx_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_rates_api_fx_import_post"
       },
       "Body_login_api_auth_login_post": {
         "properties": {
@@ -1907,6 +2903,138 @@
         ],
         "title": "Body_login_api_auth_login_post"
       },
+      "ChartItem": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "chart": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bar",
+              "heatmap",
+              "table"
+            ],
+            "title": "Chart",
+            "default": "bar"
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Metric"
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "min",
+              "max",
+              "median",
+              "count",
+              "latest"
+            ],
+            "title": "Aggregation",
+            "default": "avg"
+          },
+          "by": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "competitor",
+                "entity",
+                "variant",
+                "country",
+                "day",
+                "week",
+                "month"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "By"
+          },
+          "kind": {
+            "type": "string",
+            "const": "chart",
+            "title": "Kind",
+            "default": "chart"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "metric"
+        ],
+        "title": "ChartItem"
+      },
+      "ChartSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "chart": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bar",
+              "heatmap",
+              "table"
+            ],
+            "title": "Chart",
+            "default": "bar"
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Metric"
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "min",
+              "max",
+              "median",
+              "count",
+              "latest"
+            ],
+            "title": "Aggregation",
+            "default": "avg"
+          },
+          "by": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "competitor",
+                "entity",
+                "variant",
+                "country",
+                "day",
+                "week",
+                "month"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "metric"
+        ],
+        "title": "ChartSpec"
+      },
       "CollectionSettings": {
         "properties": {
           "topics": {
@@ -1945,6 +3073,33 @@
             ],
             "title": "Language"
           },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "news_must_match": {
+            "type": "boolean",
+            "title": "News Must Match",
+            "default": false
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "date_range": {
+            "$ref": "#/components/schemas/DateRange"
+          },
           "time_range_days": {
             "anyOf": [
               {
@@ -1965,6 +3120,66 @@
         "type": "object",
         "title": "CollectionSettings",
         "description": "WHAT to retrieve (separate from analysis settings, as the architecture requires)."
+      },
+      "Competitor": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Competitor"
+      },
+      "CompetitorItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "kind": {
+            "type": "string",
+            "const": "competitor",
+            "title": "Kind",
+            "default": "competitor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CompetitorItem"
       },
       "ConfigOut": {
         "properties": {
@@ -1994,6 +3209,157 @@
           "created_at"
         ],
         "title": "ConfigOut"
+      },
+      "DateRange": {
+        "properties": {
+          "last_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3650.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Days"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "title": "DateRange",
+        "description": "Either the last N days, or fixed dates. Empty = everything."
+      },
+      "EntityItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Key",
+            "default": "product"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": "Product"
+          },
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/AttributeSpec"
+            },
+            "type": "array",
+            "title": "Attributes"
+          },
+          "name_from": {
+            "type": "string",
+            "title": "Name From",
+            "default": "name"
+          },
+          "ignore_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignore Words"
+          },
+          "variant_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variant On"
+          },
+          "match_threshold": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 50.0,
+            "title": "Match Threshold",
+            "default": 95
+          },
+          "kind": {
+            "type": "string",
+            "const": "entity_type",
+            "title": "Kind",
+            "default": "entity_type"
+          }
+        },
+        "type": "object",
+        "title": "EntityItem"
+      },
+      "EntityType": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Key",
+            "default": "product"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": "Product"
+          },
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/AttributeSpec"
+            },
+            "type": "array",
+            "title": "Attributes"
+          },
+          "name_from": {
+            "type": "string",
+            "title": "Name From",
+            "default": "name"
+          },
+          "ignore_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignore Words"
+          },
+          "variant_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variant On"
+          },
+          "match_threshold": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 50.0,
+            "title": "Match Threshold",
+            "default": 95
+          }
+        },
+        "type": "object",
+        "title": "EntityType",
+        "description": "What a project observes: a product, a pricing plan, a loan offer, a vacancy..."
       },
       "ExecutionDetail": {
         "properties": {
@@ -2182,6 +3548,67 @@
         ],
         "title": "ExecutionOut"
       },
+      "FxImportOut": {
+        "properties": {
+          "imported": {
+            "type": "integer",
+            "title": "Imported"
+          },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Currencies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "imported",
+          "currencies"
+        ],
+        "title": "FxImportOut"
+      },
+      "FxRate": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "base": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Base"
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Quote"
+          },
+          "rate": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Rate"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "base",
+          "quote",
+          "rate",
+          "source"
+        ],
+        "title": "FxRate",
+        "description": "1 unit of `base` = `rate` units of `quote` on that day."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2194,6 +3621,246 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "KeywordItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "keyword",
+            "title": "Kind",
+            "default": "keyword"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "KeywordItem"
+      },
+      "Kpi": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Metric"
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "min",
+              "max",
+              "median",
+              "count",
+              "latest"
+            ],
+            "title": "Aggregation",
+            "default": "avg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "metric"
+        ],
+        "title": "Kpi"
+      },
+      "KpiItem": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Metric"
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "min",
+              "max",
+              "median",
+              "count",
+              "latest"
+            ],
+            "title": "Aggregation",
+            "default": "avg"
+          },
+          "kind": {
+            "type": "string",
+            "const": "kpi",
+            "title": "Kind",
+            "default": "kpi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "metric"
+        ],
+        "title": "KpiItem"
+      },
+      "LlmStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "models": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Models"
+          },
+          "spent_usd": {
+            "type": "number",
+            "title": "Spent Usd"
+          },
+          "budget_usd": {
+            "type": "number",
+            "title": "Budget Usd"
+          },
+          "embeddings": {
+            "type": "string",
+            "title": "Embeddings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "models",
+          "spent_usd",
+          "budget_usd",
+          "embeddings"
+        ],
+        "title": "LlmStatus"
+      },
+      "NewsItem": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Query"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "kind": {
+            "type": "string",
+            "const": "news_query",
+            "title": "Kind",
+            "default": "news_query"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "NewsItem"
+      },
+      "NewsQuery": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Query"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "NewsQuery"
+      },
+      "ObjectiveIn": {
+        "properties": {
+          "objective": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 10,
+            "title": "Objective"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en",
+              "ar"
+            ],
+            "title": "Language",
+            "default": "fr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objective"
+        ],
+        "title": "ObjectiveIn"
       },
       "OverviewOut": {
         "properties": {
@@ -2239,6 +3906,47 @@
           "latest_execution"
         ],
         "title": "OverviewOut"
+      },
+      "PlanOut": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunDetail"
+          },
+          "objective": {
+            "type": "string",
+            "title": "Objective"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "industry": {
+            "type": "string",
+            "title": "Industry",
+            "default": ""
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "objective"
+        ],
+        "title": "PlanOut"
       },
       "ProcessedPage": {
         "properties": {
@@ -2288,6 +3996,17 @@
             "type": "string",
             "title": "Record Type"
           },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
           "entity": {
             "anyOf": [
               {
@@ -2298,6 +4017,40 @@
               }
             ],
             "title": "Entity"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
           },
           "price": {
             "anyOf": [
@@ -2366,7 +4119,11 @@
           "raw_record_id",
           "competitor",
           "record_type",
+          "entity_type",
           "entity",
+          "variant",
+          "country",
+          "observed_at",
           "price",
           "currency",
           "availability",
@@ -2384,11 +4141,82 @@
             "title": "Objective",
             "default": ""
           },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "entity_types": {
+            "items": {
+              "$ref": "#/components/schemas/EntityType"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Entity Types"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceSpec"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
           "collection": {
             "$ref": "#/components/schemas/CollectionSettings"
           },
           "analysis": {
             "$ref": "#/components/schemas/AnalysisSettings"
+          },
+          "competitors": {
+            "items": {
+              "$ref": "#/components/schemas/Competitor"
+            },
+            "type": "array",
+            "title": "Competitors"
+          },
+          "news_queries": {
+            "items": {
+              "$ref": "#/components/schemas/NewsQuery"
+            },
+            "type": "array",
+            "title": "News Queries"
+          },
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "type": "array",
+            "title": "Kpis"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/ChartSpec"
+            },
+            "type": "array",
+            "title": "Charts"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2536,6 +4364,61 @@
         },
         "type": "object",
         "title": "ProjectPatch"
+      },
+      "ProjectTemplate": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "icon": {
+            "type": "string",
+            "title": "Icon",
+            "default": "layout"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "industry": {
+            "type": "string",
+            "title": "Industry",
+            "default": ""
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Name"
+          },
+          "description": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Description"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ProjectConfig"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "config"
+        ],
+        "title": "ProjectTemplate"
       },
       "RawPage": {
         "properties": {
@@ -2691,6 +4574,438 @@
         ],
         "title": "ReportOut"
       },
+      "ReviewedItem": {
+        "properties": {
+          "suggestion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Id"
+          },
+          "item": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScopeItem"
+              },
+              {
+                "$ref": "#/components/schemas/CompetitorItem"
+              },
+              {
+                "$ref": "#/components/schemas/EntityItem"
+              },
+              {
+                "$ref": "#/components/schemas/SourceItem"
+              },
+              {
+                "$ref": "#/components/schemas/NewsItem"
+              },
+              {
+                "$ref": "#/components/schemas/KeywordItem"
+              },
+              {
+                "$ref": "#/components/schemas/KpiItem"
+              },
+              {
+                "$ref": "#/components/schemas/AnalysisItem"
+              },
+              {
+                "$ref": "#/components/schemas/ChartItem"
+              },
+              {
+                "$ref": "#/components/schemas/ScheduleItem"
+              }
+            ],
+            "title": "Item",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "analysis": "#/components/schemas/AnalysisItem",
+                "chart": "#/components/schemas/ChartItem",
+                "competitor": "#/components/schemas/CompetitorItem",
+                "entity_type": "#/components/schemas/EntityItem",
+                "keyword": "#/components/schemas/KeywordItem",
+                "kpi": "#/components/schemas/KpiItem",
+                "news_query": "#/components/schemas/NewsItem",
+                "schedule": "#/components/schemas/ScheduleItem",
+                "scope": "#/components/schemas/ScopeItem",
+                "source": "#/components/schemas/SourceItem"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "title": "ReviewedItem"
+      },
+      "RunDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "agent",
+          "status",
+          "error",
+          "result",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "created_at",
+          "finished_at",
+          "steps"
+        ],
+        "title": "RunDetail"
+      },
+      "RunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "agent",
+          "status",
+          "error",
+          "result",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "RunOut"
+      },
+      "ScheduleItem": {
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "hourly",
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Frequency",
+            "default": "daily"
+          },
+          "hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "default": 6
+          },
+          "minute": {
+            "type": "integer",
+            "maximum": 59.0,
+            "minimum": 0.0,
+            "title": "Minute",
+            "default": 0
+          },
+          "weekday": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "default": 0
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 28.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "default": 1
+          },
+          "kind": {
+            "type": "string",
+            "const": "schedule",
+            "title": "Kind",
+            "default": "schedule"
+          }
+        },
+        "type": "object",
+        "title": "ScheduleItem"
+      },
+      "ScheduleSpec": {
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "hourly",
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Frequency",
+            "default": "daily"
+          },
+          "hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "default": 6
+          },
+          "minute": {
+            "type": "integer",
+            "maximum": 59.0,
+            "minimum": 0.0,
+            "title": "Minute",
+            "default": 0
+          },
+          "weekday": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "default": 0
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 28.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "title": "ScheduleSpec",
+        "description": "When to collect again, in the project's timezone."
+      },
+      "ScopeItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "scope",
+            "title": "Kind",
+            "default": "scope"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2}$"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "default": "MAD"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "last_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3650.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Days"
+          }
+        },
+        "type": "object",
+        "title": "ScopeItem"
+      },
       "SourceIn": {
         "properties": {
           "name": {
@@ -2738,6 +5053,41 @@
               }
             ],
             "title": "Wait For"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
           }
         },
         "type": "object",
@@ -2746,6 +5096,61 @@
           "url"
         ],
         "title": "SourceIn"
+      },
+      "SourceItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "source",
+            "title": "Kind",
+            "default": "source"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Url"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "default": "static_page"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "SourceItem"
       },
       "SourceOut": {
         "properties": {
@@ -2800,6 +5205,39 @@
             ],
             "title": "Wait For"
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -2814,9 +5252,110 @@
           "competitor",
           "extraction_schema",
           "wait_for",
+          "country",
+          "currency",
+          "entity_type",
           "status"
         ],
         "title": "SourceOut"
+      },
+      "SourceSpec": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "default": "static_page"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor"
+          },
+          "extraction_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Schema"
+          },
+          "wait_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait For"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "name",
+          "url"
+        ],
+        "title": "SourceSpec",
+        "description": "A source as the pipeline sees it (DATA_SOURCE row + its extraction rules)."
       },
       "SourceType": {
         "type": "string",
@@ -2827,6 +5366,126 @@
           "rss_feed"
         ],
         "title": "SourceType"
+      },
+      "StepOut": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "kind",
+          "name",
+          "detail",
+          "created_at"
+        ],
+        "title": "StepOut"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "proposed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScopeItem"
+              },
+              {
+                "$ref": "#/components/schemas/CompetitorItem"
+              },
+              {
+                "$ref": "#/components/schemas/EntityItem"
+              },
+              {
+                "$ref": "#/components/schemas/SourceItem"
+              },
+              {
+                "$ref": "#/components/schemas/NewsItem"
+              },
+              {
+                "$ref": "#/components/schemas/KeywordItem"
+              },
+              {
+                "$ref": "#/components/schemas/KpiItem"
+              },
+              {
+                "$ref": "#/components/schemas/AnalysisItem"
+              },
+              {
+                "$ref": "#/components/schemas/ChartItem"
+              },
+              {
+                "$ref": "#/components/schemas/ScheduleItem"
+              }
+            ],
+            "title": "Proposed",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "analysis": "#/components/schemas/AnalysisItem",
+                "chart": "#/components/schemas/ChartItem",
+                "competitor": "#/components/schemas/CompetitorItem",
+                "entity_type": "#/components/schemas/EntityItem",
+                "keyword": "#/components/schemas/KeywordItem",
+                "kpi": "#/components/schemas/KpiItem",
+                "news_query": "#/components/schemas/NewsItem",
+                "schedule": "#/components/schemas/ScheduleItem",
+                "scope": "#/components/schemas/ScopeItem",
+                "source": "#/components/schemas/SourceItem"
+              }
+            }
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "proposed",
+          "reason",
+          "confidence",
+          "status"
+        ],
+        "title": "SuggestionOut"
       },
       "TaskOut": {
         "properties": {
@@ -2932,6 +5591,96 @@
           "finished_at"
         ],
         "title": "TaskOut"
+      },
+      "TemplateSource": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/SourceType",
+            "default": "static_page"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor"
+          },
+          "extraction_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Schema"
+          },
+          "wait_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait For"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "TemplateSource",
+        "description": "A source offered by a template. `{demo_site}` in the address is the address of the fictional demo pages."
       },
       "TokenOut": {
         "properties": {

@@ -17,6 +17,11 @@ export type ProcessedRecord = S["ProcessedRecordOut"];
 export type AnalysisResult = S["AnalysisResultOut"];
 export type Report = S["ReportOut"];
 export type User = S["UserOut"];
+export type Template = S["ProjectTemplate"];
+export type LlmStatus = S["LlmStatus"];
+export type AgentRun = S["RunOut"];
+export type AgentRunDetail = S["RunDetail"];
+export type Plan = S["PlanOut"];
 export type Page<T> = { total: number; items: T[] };
 
 const TOKEN_KEY = "sentinelle.token";

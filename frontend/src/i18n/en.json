@@ -112,7 +112,11 @@
     "scope": "Scope",
     "save": "Save as new version",
     "history": "Version history",
-    "sources": "Sources"
+    "sources": "Sources",
+    "rules": "Extraction rules",
+    "saveRules": "Save the rules",
+    "needsRules": "rules missing",
+    "needsRulesHint": "A page needs extraction rules before a run can start. RSS feeds need none."
   },
   "runs": {
     "history": "Run history",
@@ -296,6 +300,137 @@
     "up": "up",
     "down": "down",
     "unchanged": "unchanged",
-    "currency_changed": "currency changed"
+    "currency_changed": "currency changed",
+    "done": "done",
+    "waiting": "waiting"
+  },
+  "start": {
+    "describe": "Describe what you want to watch",
+    "objectiveHint": "Name the market, the countries and the competitors you know. You review every suggestion before anything is collected.",
+    "placeholder": "Follow laptop prices in Morocco and France and find where we are more expensive",
+    "propose": "Propose a plan",
+    "budget": "AI spending this month: {{spent}} of {{budget}}",
+    "aiOff": "AI suggestions are switched off. Start from a template or set everything by hand; an administrator can switch them on.",
+    "templates": "Or start from a template",
+    "manual": "Set everything by hand",
+    "use": "Use this template",
+    "demo": "Demo: fictional data",
+    "noSources": "Add your own sources"
+  },
+  "plan": {
+    "title": "Review the plan",
+    "working": "Preparing a plan. This can take a few minutes.",
+    "restart": "Change the objective",
+    "warnings": "Please note",
+    "edit": "Edit",
+    "restore": "Restore",
+    "add": "Add",
+    "none": "Nothing here yet.",
+    "untitled": "New line",
+    "unverified": "Suggested by AI and not checked yet. Confirm that each one exists.",
+    "scheduleLater": "Saved with the project. Automatic runs are not available yet: launch runs yourself.",
+    "fill": "To fill in: {{fields}}",
+    "wrongMetric": "This measure is no longer collected. Edit or remove this line.",
+    "kept": "{{kept}} of {{total}} lines kept",
+    "create": "Create the project",
+    "already": "This plan has already become a project.",
+    "open": "Open the project",
+    "lastDays": "last {{days}} days",
+    "metric": "Measured",
+    "variant": "Variant",
+    "variantHint": "Measured: usable in charts. Variant: offers are compared only when this value is the same.",
+    "namesEntity": "names the item",
+    "addAttribute": "Add an attribute",
+    "byHint": "One or two of: competitor, entity, variant, country, day, week, month"
+  },
+  "planKind": {
+    "scope": "Scope",
+    "competitor": "Competitors",
+    "entity_type": "What is compared",
+    "source": "Sources",
+    "news_query": "News searches",
+    "keyword": "Keywords",
+    "kpi": "Key figures",
+    "analysis": "Analyses",
+    "chart": "Charts",
+    "schedule": "Collection frequency"
+  },
+  "planField": {
+    "countries": "Countries (codes such as MA, FR)",
+    "languages": "Languages (codes such as fr, en)",
+    "currency": "Currency (code such as MAD)",
+    "timezone": "Time zone",
+    "last_days": "Period, in days",
+    "name": "Name",
+    "website": "Website",
+    "url": "URL",
+    "source_type": "Type",
+    "competitor": "Competitor",
+    "country": "Country (code such as MA)",
+    "query": "Search text",
+    "language": "Language (code such as fr)",
+    "text": "Keyword",
+    "label": "Label",
+    "metric": "Measure",
+    "aggregation": "Calculation",
+    "module": "Analysis",
+    "title": "Title",
+    "chart": "Chart type",
+    "by": "Split by",
+    "frequency": "Frequency",
+    "hour": "Hour",
+    "minute": "Minute",
+    "attributes": "Attributes",
+    "ignore_words": "Words to ignore when matching"
+  },
+  "attributeType": {
+    "string": "Short text",
+    "number": "Number",
+    "quantity": "Quantity with unit",
+    "money": "Price",
+    "enum": "Choice",
+    "date": "Date",
+    "boolean": "Yes or no",
+    "url": "Link",
+    "text": "Long text"
+  },
+  "aggregation": {
+    "avg": "average",
+    "min": "lowest",
+    "max": "highest",
+    "median": "median",
+    "count": "count",
+    "latest": "latest"
+  },
+  "chartType": {
+    "line": "Line",
+    "bar": "Bars",
+    "heatmap": "Heat map",
+    "table": "Table"
+  },
+  "frequency": {
+    "hourly": "Every hour",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "monthly": "Every month"
+  },
+  "agents": {
+    "title": "AI activity",
+    "cost": "{{tokens}} tokens · {{cost}}"
+  },
+  "agent": {
+    "planner": "Planner"
+  },
+  "agentStep": {
+    "propose": "Write a proposal",
+    "check": "Check every line",
+    "plan": "Call the model"
+  },
+  "stepKind": {
+    "step": "Step",
+    "llm": "Model",
+    "tool": "Tool",
+    "approval": "Approval",
+    "error": "Error"
   }
 }
