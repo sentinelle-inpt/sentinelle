@@ -14,6 +14,7 @@ from typing import Protocol
 class Storage(Protocol):
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> str: ...
     def get(self, key: str) -> bytes: ...
+    def delete(self, key: str) -> None: ...            # no error if it is already gone
 
 
 class LocalStorage:
@@ -28,6 +29,9 @@ class LocalStorage:
 
     def get(self, key: str) -> bytes:
         return (self.root / key).read_bytes()
+
+    def delete(self, key: str) -> None:
+        (self.root / key).unlink(missing_ok=True)
 
 
 class MinioStorage:
@@ -52,6 +56,9 @@ class MinioStorage:
 
     def get(self, key: str) -> bytes:
         return self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+
+    def delete(self, key: str) -> None:
+        self.s3.delete_object(Bucket=self.bucket, Key=key)
 
 
 def get_storage() -> Storage:
