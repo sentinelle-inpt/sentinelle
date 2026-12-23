@@ -1,6 +1,6 @@
 # Sentinelle v2: target architecture
 
-Status: **approved, Phase 0 in review** · 23 December 2026 · Plan: [roadmap-v2.md](roadmap-v2.md) · Decisions: [adr/](adr/README.md)
+Status: **approved, Phases 0 to 2 built and waiting for review** · 23 December 2026 · Plan: [roadmap-v2.md](roadmap-v2.md) · Decisions: [adr/](adr/README.md)
 
 ## 1. Summary
 

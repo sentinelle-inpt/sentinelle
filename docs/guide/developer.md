@@ -6,6 +6,8 @@
 |---|---|
 | `contracts/` | Models exchanged between parts, address safety policy |
 | `data-engine/` | Collection, processing, analytics, reporting. Never touches the database |
+| `llm/` | The only door to language models: providers, prompts, spending cap, cache |
+| `agents/` | Agent runtime, agents, evaluation objectives. Never touches the database |
 | `backend/` | API, database, workers |
 | `frontend/` | React application |
 | `infrastructure/` | Dockerfile, database role, demo shops |
@@ -35,7 +37,19 @@ Code that fetches something a user can influence must go through `EgressGuard`. 
 
 ## Database changes
 
-Change `models.py`, then in `backend/` run `alembic revision --autogenerate -m "what changes"` and review the result. Migrations must run on PostgreSQL and SQLite.
+Change `models.py`, then run `python scripts/make_migration.py 0005 "what changes"` and review the result. It adds row-level security to new tables. Migrations must run on PostgreSQL and SQLite.
+
+## Agents and models: the rules
+
+1. Every model call goes through `Gateway`. It applies the budget, the rate limit and the cache, and validates the answer.
+2. An agent is a list of steps in `agents/`. It declares its tools and its limits; the runtime enforces them, not the prompt.
+3. Text from users, pages or documents is wrapped with `untrusted()` before it reaches a prompt.
+4. Tests use `FakeProvider` with recorded answers. They never need a key.
+5. After changing `prompts/planner.md`, raise its version and run `scripts/evaluate_planner.py`.
+
+## API types
+
+After an API change, regenerate `frontend/src/api/schema.d.ts`: `npm run gen:api` with the backend running.
 
 ## Interface text
 

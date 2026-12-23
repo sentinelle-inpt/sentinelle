@@ -22,7 +22,7 @@ Push-Location $repo
 Invoke-Check "lint" { & "$bin\ruff.exe" check . }
 Invoke-Check "types" { & "$bin\mypy.exe" }
 Invoke-Check "module boundaries" { & "$bin\lint-imports.exe" }
-Invoke-Check "contracts and data-engine" { & "$bin\python.exe" -m pytest -q contracts/tests data-engine/tests --import-mode=importlib @marker }
+Invoke-Check "packages" { & "$bin\python.exe" -m pytest -q contracts/tests data-engine/tests llm/tests agents/tests --import-mode=importlib @marker }
 Set-Location "$repo\backend"
 Invoke-Check "backend" { & "$bin\python.exe" -m pytest -q tests @marker }
 Set-Location "$repo\frontend"

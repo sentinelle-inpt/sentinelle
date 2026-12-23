@@ -1,6 +1,6 @@
 # Sentinelle v2: roadmap
 
-Status: **approved, Phase 0 in review** · 23 December 2026 · Design: [architecture-v2.md](architecture-v2.md)
+Status: **approved, Phases 0 to 2 built and waiting for review** · 23 December 2026 · Design: [architecture-v2.md](architecture-v2.md)
 
 ## How each phase works
 

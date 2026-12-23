@@ -5,7 +5,8 @@
 | Agent | Where | What it does |
 |---|---|---|
 | Acquisition multi-agent workflow | `data-engine/data_engine/acquisition/agent.py` | 5 agents on a LangGraph graph: Planner, Safety Guard, Collector, Validator (retry with the other browser), Handoff |
-| LLM schema writer (optional) | `acquisition/llm.py` | When a page source has no extraction rules, an LLM writes a CSS schema once. Set `LLM_PROVIDER` + key in `.env` (Gemini free tier, or Ollama locally). |
+| Plan writer (v2) | `agents/sentinelle_agents/planner.py` | Turns an objective into a plan to review. See [Administration](guide/admin.md) to switch it on. |
+| LLM schema writer (v1, retired in v2) | `acquisition/llm.py` | When a page source has no extraction rules, an LLM writes a CSS schema once. The v2 Docker stack no longer passes `LLM_PROVIDER`; Phase 3 replaces it with the LLM gateway. |
 | MCP server | `data-engine/mcp_server.py` | Other AI assistants can call `check_url` and `collect` with the same safety rules. Install with `pip install -e "data-engine[agents]"`. |
 
 Free LLM options for the schema writer (model names change often, check before the demo):

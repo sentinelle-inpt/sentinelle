@@ -31,8 +31,8 @@ jobs:
         run: mypy
       - name: Module boundaries
         run: lint-imports
-      - name: Contracts and data-engine tests
-        run: pytest -q contracts/tests data-engine/tests --import-mode=importlib --cov=sentinelle_contracts --cov=data_engine --cov-fail-under=75
+      - name: Contracts, data-engine, LLM and agent tests
+        run: pytest -q contracts/tests data-engine/tests llm/tests agents/tests --import-mode=importlib --cov=sentinelle_contracts --cov=data_engine --cov=sentinelle_llm --cov=sentinelle_agents --cov-fail-under=75
       - name: Backend tests (PostgreSQL included)
         working-directory: backend
         run: pytest -q tests --cov=app --cov-fail-under=80

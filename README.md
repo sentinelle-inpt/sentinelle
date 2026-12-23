@@ -2,7 +2,7 @@
 
 Competitive intelligence platform: describe what to watch, collect public data responsibly, and get comparisons, trends and reports where every figure links back to the page it came from.
 
-**Status:** version 2, Phase 0 of 8 (foundations). See the [roadmap](docs/roadmap-v2.md) for what exists and what is planned.
+**Status:** version 2, Phase 2 of 8 (AI planner), waiting for review. See the [roadmap](docs/roadmap-v2.md) for what exists and what is planned.
 
 ## Run it
 
@@ -29,7 +29,7 @@ Without Docker, on Windows: `.\scripts\dev-no-docker.ps1` (SQLite, one user, no 
 - [User guide](docs/guide/user.md)
 - [Administration](docs/guide/admin.md): settings, database roles, upgrade from version 1
 - [Development](docs/guide/developer.md): repository layout, tests, conventions
-- [Architecture](docs/architecture-v2.md), [decisions](docs/adr/README.md), [phase reports](docs/phases/phase-0.md)
+- [Architecture](docs/architecture-v2.md), [decisions](docs/adr/README.md), [phase reports](docs/phases/phase-2.md)
 
 `.\scripts\run-tests.ps1` runs the same checks as CI.
 

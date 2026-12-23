@@ -5,7 +5,7 @@
 Copy `.env.example` to `.env`. Each variable is explained there. With `APP_ENV=production` the application refuses to start if the login secret is an example value, the database is SQLite, tasks run inside the API, or a private host is allowed.
 
 !!! warning
-    Phase 0 is not ready for the open internet: there is no HTTPS proxy, login throttling or backup yet. They are planned for Phases 7 and 8.
+    Sentinelle is not ready for the open internet: there is no HTTPS proxy, login throttling or backup yet. They are planned for Phases 7 and 8.
 
 ## Two database roles
 
@@ -28,6 +28,22 @@ Try it on a copy first.
 In PowerShell, `<` and `>` damage binary files: run steps 1 and 3 in Git Bash. The database must be empty before step 3.
 
 Each v1 workspace becomes an organisation with the same members. Screenshots, page copies and reports live in object storage and must be copied separately.
+
+## Switch the AI on
+
+Everything except plan proposals works without AI. To switch it on, set `LLM_DEFAULT` in `.env` and restart with `docker compose up -d`.
+
+| `LLM_DEFAULT` | Also needed | Where the text goes |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY` | Anthropic |
+| `openai/<model>` | `OPENAI_API_KEY`, and the model's price in `LLM_PRICES` | OpenAI |
+| `azure/<deployment>` | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, and the price | your Azure resource |
+| `ollama/<model>` | Ollama running, with the model installed | nowhere: it runs on your computer |
+
+- **Spending.** `LLM_MONTHLY_BUDGET_USD` (20) limits each organisation per calendar month and `AGENT_MAX_COST_USD` (1) limits one agent run. The limit is checked before each call, so the last call can go slightly over it. Also set a limit in your provider's console.
+- **Unknown prices.** A paid model without a price is refused, because its spending could not be limited.
+- **Privacy.** Tokens, cost, duration and errors of each call are recorded. The objective and the proposed plan are stored with the project's organisation; prompts are not logged.
+- **Choosing a model.** `python scripts/evaluate_planner.py <model>` scores a model on nine objectives in French, English and Arabic. It calls the real model and spends money, up to `--max-usd`.
 
 ## Keys for official APIs
 

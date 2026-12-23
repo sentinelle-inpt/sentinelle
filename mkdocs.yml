@@ -31,6 +31,8 @@ nav:
       - adr/0008-agent-runtime.md
   - Phase reports:
       - Phase 0: phases/phase-0.md
+      - Phase 1: phases/phase-1.md
+      - Phase 2: phases/phase-2.md
 exclude_docs: |
   team/
   plan-to-thursday.md

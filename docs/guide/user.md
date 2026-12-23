@@ -8,11 +8,25 @@
 
 ## Create a project
 
-1. Select **New project** and give it a name.
-2. Write the objective and choose the analyses.
-3. Add topics, keywords and the currency of prices.
-4. Add sources. A web page needs an extraction schema: where each product sits on the page, and where its fields are.
-5. Save as a draft, or save and launch.
+Select **New project**, then choose one of three ways.
+
+| Way | Use it when |
+|---|---|
+| **Propose a plan** | You can describe the goal in a sentence and an administrator has switched the AI on |
+| **Use this template** | Your market looks like one of the examples, or you want to try the demo |
+| **Set everything by hand** | You know exactly which pages to read |
+
+### Review a proposed plan
+
+The AI proposes the scope, competitors, attributes to compare, sources, news searches, keywords, key figures, analyses, charts and collection frequency. Each line has a reason and a confidence level. Keep, **edit** or **remove** every line, and **add** what is missing. Nothing is collected and no project exists until you select **Create the project**; your choices then become configuration version 1.
+
+- Competitors and addresses are **not checked yet**. The AI can be wrong: confirm that each one exists.
+- A website shows today's prices only, so price history starts at your first run.
+- The frequency is saved, but runs do not start by themselves yet.
+
+### Before the first run
+
+Each web page needs extraction rules: where each item sits on the page, and where its fields are. In **Configuration & sources**, pages marked *rules missing* need them; select **Extraction rules**. RSS feeds need none.
 
 Changing a project's settings creates a new version. Earlier runs keep the version they used.
 
@@ -26,10 +40,10 @@ Changing a project's settings creates a new version. Earlier runs keep the versi
 
 A source is **skipped** when the site's robots.txt forbids it, when robots.txt cannot be read, or when the address is private.
 
-Products priced in different currencies are listed but not compared. Conversion arrives in Phase 1.
+Prices in different currencies are converted with a dated exchange rate, shown with its source. Without a recent rate they are listed but not compared.
 
 ## Current limits
 
 - Summaries and findings are written in English, whatever the interface language.
 - The Arabic interface has not been reviewed by a native speaker.
-- Country, language and keywords are saved with the project but do not filter results yet (Phase 1).
+- News searches, key figures, charts and frequency from a plan are saved but not used yet. They arrive with Phases 3 and 5.
