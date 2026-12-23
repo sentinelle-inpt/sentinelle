@@ -1,8 +1,0 @@
-# Local overrides, picked up automatically by docker compose.
-services:
-  minio:
-    # minio/minio can no longer be pulled from Docker Hub: use the Chainguard build instead.
-    image: cgr.dev/chainguard/minio:latest
-    # Host ports 9000/9001 are already used by the m4-minio-check container.
-    # MinIO console for this stack: http://localhost:9101
-    ports: !override ["9100:9000", "9101:9001"]

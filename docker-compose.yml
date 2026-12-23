@@ -1,10 +1,12 @@
-# Sentinelle — full local stack.   docker compose up --build
-#   Frontend  http://localhost:5173      API docs  http://localhost:8000/docs
-#   MinIO     http://localhost:9001 (minioadmin / minioadmin)
-name: sentinelle
+# Sentinelle v2, local stack.     docker compose up --build
+# Project name and host ports differ from v1 on purpose: both can run on one computer.
+#   App       http://localhost:5183        API docs  http://localhost:8010/docs
+#   MinIO     http://localhost:9111        Demo shops http://localhost:8775/novatel.html
+name: sentinelle-v2
 
 x-python-env: &python-env
-  DATABASE_URL: postgresql+psycopg://sentinelle:sentinelle@postgres:5432/sentinelle
+  APP_ENV: ${APP_ENV:-development}
+  DATABASE_URL: postgresql+psycopg://sentinelle_app:${APP_DB_PASSWORD:-sentinelle_app}@postgres:5432/sentinelle
   CELERY_BROKER_URL: redis://redis:6379/0
   STORAGE_BACKEND: minio
   MINIO_ENDPOINT: http://minio:9000
@@ -14,67 +16,86 @@ x-python-env: &python-env
   JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
   DEMO_SITE_URL: http://demo-sites
   SSRF_ALLOW_HOSTS: demo-sites          # DEMO ONLY: lets the worker reach the local fictional shops
-  CORS_ORIGINS: http://localhost:5173
+  CORS_ORIGINS: http://localhost:5183
   LLM_PROVIDER: ${LLM_PROVIDER:-}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   CRAWL4AI_NO_CLOUD_NOTICE: "1"
 
+x-python-image: &python-image
+  image: sentinelle-v2-python
+  build: { context: ., dockerfile: infrastructure/docker/python.Dockerfile }
+  volumes: ["./backend:/app/backend", "./data-engine:/app/data-engine", "./contracts:/app/contracts"]
+
 services:
-  postgres:
-    image: postgres:16-alpine
-    environment: { POSTGRES_USER: sentinelle, POSTGRES_PASSWORD: sentinelle, POSTGRES_DB: sentinelle }
-    volumes: [pgdata:/var/lib/postgresql/data]
-    ports: ["5432:5432"]
+  postgres:                             # pgvector build: Phase 4 needs the extension
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: sentinelle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinelle}
+      POSTGRES_DB: sentinelle
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-sentinelle_app}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    ports: ["127.0.0.1:5442:5432"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U sentinelle"], interval: 5s, retries: 10 }
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6389:6379"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
 
-  minio:                                # object storage (owner: M4 Hibattullah)
-    image: minio/minio:latest
+  minio:
+    image: cgr.dev/chainguard/minio:latest
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
     volumes: [miniodata:/data]
-    ports: ["9000:9000", "9001:9001"]
+    ports: ["127.0.0.1:9110:9000", "127.0.0.1:9111:9001"]
 
-  demo-sites:                           # the 3 fictional competitor shops + news feed (owner: M3 Morad)
+  demo-sites:                           # fictional competitor shops + news feed
     image: nginx:alpine
     volumes:
       - ./infrastructure/demo-sites:/usr/share/nginx/html:ro
       - ./infrastructure/demo-sites/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    ports: ["8765:80"]
+    ports: ["127.0.0.1:8775:80"]
 
-  backend:                              # FastAPI (owner: M1 Hanaa)
-    build: { context: ., dockerfile: infrastructure/docker/python.Dockerfile }
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app
-    environment: *python-env
-    volumes: ["./backend:/app/backend", "./data-engine:/app/data-engine", "./contracts:/app/contracts"]
-    ports: ["8000:8000"]
+  migrate:                              # runs once as the table owner, then exits
+    <<: *python-image
+    command: python -m app.migrate
+    environment:
+      <<: *python-env
+      DATABASE_URL: postgresql+psycopg://sentinelle:${POSTGRES_PASSWORD:-sentinelle}@postgres:5432/sentinelle
     depends_on:
       postgres: { condition: service_healthy }
+
+  backend:
+    <<: *python-image
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app
+    environment: *python-env
+    ports: ["127.0.0.1:8010:8000"]
+    healthcheck: { test: ["CMD", "curl", "-fs", "http://localhost:8000/api/health"], interval: 10s, retries: 12 }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       minio: { condition: service_started }
 
-  worker:                               # Celery worker running the pipeline (M1 glue; stages by M3, M4, M5, M6)
-    build: { context: ., dockerfile: infrastructure/docker/python.Dockerfile }
+  worker:
+    <<: *python-image
     command: celery -A app.worker worker --loglevel=info --concurrency=2
     environment: *python-env
-    volumes: ["./backend:/app/backend", "./data-engine:/app/data-engine", "./contracts:/app/contracts"]
     shm_size: "1gb"                     # headless Chromium needs shared memory
     depends_on:
-      backend: { condition: service_started }
+      backend: { condition: service_healthy }
 
-  frontend:                             # React + Vite dev server (owner: M2 Boudli)
+  frontend:
     image: node:22-alpine
     working_dir: /app
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
     environment: { VITE_API_PROXY: "http://backend:8000" }
     volumes: ["./frontend:/app", "/app/node_modules"]
-    ports: ["5173:5173"]
+    ports: ["127.0.0.1:5183:5173"]
     depends_on: [backend]
 
 volumes:
