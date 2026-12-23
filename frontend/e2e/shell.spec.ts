@@ -37,7 +37,7 @@ for (const [lang, dir, theme, projects] of [
     await scan("home");
     await page.locator("aside").getByRole("link", { name: projects }).click();
     await page.locator("main a", { hasText: "(demo)" }).first().click();
-    for (const tab of ["configuration", "collection", "executions", "data", "analysis", "reports"]) {
+    for (const tab of ["configuration", "collection", "executions", "data", "analysis", "documents", "reports"]) {
       await page.locator(`main nav a[href$="/${tab}"]`).click();
       await page.waitForLoadState("networkidle");
       await scan(tab);

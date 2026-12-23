@@ -27,6 +27,10 @@ export type Schedule = S["ScheduleOut"];
 export type PageChange = S["ChangeOut"];
 export type SourceHealth = S["HealthOut"];
 export type Credential = S["CredentialOut"];
+export type DocumentFile = S["DocumentOut"];
+export type Conversation = S["ConversationOut"];
+export type ConversationDetail = S["ConversationDetail"];
+export type ChatMessage = S["MessageOut"];
 export type Page<T> = { total: number; items: T[] };
 
 const TOKEN_KEY = "sentinelle.token";

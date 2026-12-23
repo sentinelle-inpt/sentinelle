@@ -92,7 +92,8 @@
     "data": "Données",
     "analysis": "Analyse",
     "reports": "Rapports",
-    "collection": "Collecte"
+    "collection": "Collecte",
+    "documents": "Documents"
   },
   "overview": {
     "sources": "Sources",
@@ -313,7 +314,9 @@
     "rejected": "refusée",
     "imported": "importé",
     "drift": "mise en page modifiée",
-    "content": "contenu modifié"
+    "content": "contenu modifié",
+    "ready": "prêt",
+    "reading": "en lecture"
   },
   "start": {
     "describe": "Décrivez ce que vous voulez suivre",
@@ -502,5 +505,42 @@
     "secret": "Clé",
     "addKey": "Enregistrer la clé",
     "noKeys": "Aucune clé enregistrée."
+  },
+  "docs": {
+    "title": "Vos documents",
+    "hint": "Visibles uniquement par les membres du projet. PDF, Word, PowerPoint, Excel, CSV, texte ou HTML, 50 Mo maximum.",
+    "redact": "Masquer les données personnelles dans la recherche et les réponses (le fichier original est conservé)",
+    "keep": "Supprimer après, en jours (vide : conserver)",
+    "upload": "Envoyer",
+    "none": "Aucun document.",
+    "size": "Pages",
+    "personal": "Données personnelles",
+    "expires": "supprimé le {{date}}",
+    "hidden": "masquées",
+    "open": "Ouvrir",
+    "ask": "Interroger vos documents",
+    "question": "Votre question",
+    "send": "Demander",
+    "new": "Nouvelle conversation",
+    "history": "Conversations précédentes",
+    "thinking": "Lecture de vos documents…",
+    "notFound": "Les documents ne répondent pas à cette question.",
+    "passages": "L'IA est désactivée. Voici les passages les plus proches de votre question :",
+    "dropped_one": "{{count}} affirmation retirée : aucune source ne la confirme.",
+    "dropped_other": "{{count}} affirmations retirées : aucune source ne les confirme.",
+    "sources": "Sources",
+    "source": "Source {{n}}"
+  },
+  "docUnit": {
+    "page": "page {{n}}",
+    "slide": "diapositive {{n}}",
+    "sheet": "feuille {{n}}"
+  },
+  "personalKind": {
+    "email": "adresses e-mail",
+    "phone": "numéros de téléphone",
+    "iban": "comptes bancaires",
+    "card": "cartes de paiement",
+    "national_id": "numéros de carte nationale"
   }
 }

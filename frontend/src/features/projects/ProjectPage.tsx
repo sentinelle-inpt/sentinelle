@@ -6,6 +6,7 @@ import { NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { api, type Overview } from "../../api/client";
 import { Badge, ErrorBox, Skeleton } from "../../components/ui";
 import DataExplorerTab from "../data-explorer/DataExplorerTab";
+import DocumentsTab from "../documents/DocumentsTab";
 import ExecutionsTab from "../executions/ExecutionsTab";
 import ReportsTab from "../reports/ReportsTab";
 import CollectionTab from "../collection/CollectionTab";
@@ -13,7 +14,7 @@ import ConfigTab from "./ConfigTab";
 import OverviewTab from "./OverviewTab";
 
 const AnalysisTab = lazy(() => import("../analysis/AnalysisTab"));      // brings the chart library
-const TABS = ["overview", "configuration", "collection", "executions", "data", "analysis", "reports"] as const;
+const TABS = ["overview", "configuration", "collection", "executions", "data", "analysis", "documents", "reports"] as const;
 
 export default function ProjectPage() {
   const { t } = useTranslation();
@@ -48,6 +49,7 @@ export default function ProjectPage() {
         <Route path="executions" element={<ExecutionsTab {...shared} />} />
         <Route path="data" element={<DataExplorerTab {...shared} />} />
         <Route path="analysis" element={<AnalysisTab {...shared} />} />
+        <Route path="documents" element={<DocumentsTab projectId={projectId} />} />
         <Route path="reports" element={<ReportsTab {...shared} />} />
       </Routes></Suspense>
     </div>

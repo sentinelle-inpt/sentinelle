@@ -90,7 +90,8 @@
     "data": "Data explorer",
     "analysis": "Analysis",
     "reports": "Reports",
-    "collection": "Collection"
+    "collection": "Collection",
+    "documents": "Documents"
   },
   "overview": {
     "sources": "Sources",
@@ -310,7 +311,9 @@
     "rejected": "rejected",
     "imported": "imported",
     "drift": "layout changed",
-    "content": "content changed"
+    "content": "content changed",
+    "ready": "ready",
+    "reading": "being read"
   },
   "start": {
     "describe": "Describe what you want to watch",
@@ -499,5 +502,42 @@
     "secret": "Key",
     "addKey": "Store the key",
     "noKeys": "No key stored."
+  },
+  "docs": {
+    "title": "Your documents",
+    "hint": "Private to this project's members. PDF, Word, PowerPoint, Excel, CSV, text or HTML, up to 50 MB.",
+    "redact": "Hide personal data in search and answers (the original file is kept)",
+    "keep": "Delete after, in days (empty: keep)",
+    "upload": "Upload",
+    "none": "No document yet.",
+    "size": "Pages",
+    "personal": "Personal data",
+    "expires": "deleted on {{date}}",
+    "hidden": "hidden",
+    "open": "Open",
+    "ask": "Ask your documents",
+    "question": "Your question",
+    "send": "Ask",
+    "new": "New conversation",
+    "history": "Earlier conversations",
+    "thinking": "Reading your documents…",
+    "notFound": "The documents do not answer this question.",
+    "passages": "The AI is switched off. These passages match your question best:",
+    "dropped_one": "{{count}} statement was left out: no source supports it.",
+    "dropped_other": "{{count}} statements were left out: no source supports them.",
+    "sources": "Sources",
+    "source": "Source {{n}}"
+  },
+  "docUnit": {
+    "page": "page {{n}}",
+    "slide": "slide {{n}}",
+    "sheet": "sheet {{n}}"
+  },
+  "personalKind": {
+    "email": "email addresses",
+    "phone": "phone numbers",
+    "iban": "bank accounts",
+    "card": "payment cards",
+    "national_id": "national identity numbers"
   }
 }
