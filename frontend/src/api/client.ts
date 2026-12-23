@@ -22,6 +22,11 @@ export type LlmStatus = S["LlmStatus"];
 export type AgentRun = S["RunOut"];
 export type AgentRunDetail = S["RunDetail"];
 export type Plan = S["PlanOut"];
+export type Proposal = S["ProposalOut"];
+export type Schedule = S["ScheduleOut"];
+export type PageChange = S["ChangeOut"];
+export type SourceHealth = S["HealthOut"];
+export type Credential = S["CredentialOut"];
 export type Page<T> = { total: number; items: T[] };
 
 const TOKEN_KEY = "sentinelle.token";
@@ -44,7 +49,9 @@ async function request<T>(method: string, path: string, body?: unknown, form = f
   const t = token.get();
   if (t) headers.Authorization = `Bearer ${t}`;
   let payload: BodyInit | undefined;
-  if (form) {
+  if (body instanceof FormData) {
+    payload = body;                                  // the browser writes the header, with its boundary
+  } else if (form) {
     payload = new URLSearchParams(body as Record<string, string>);
   } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";

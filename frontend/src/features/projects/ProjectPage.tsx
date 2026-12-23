@@ -8,11 +8,12 @@ import { Badge, ErrorBox, Skeleton } from "../../components/ui";
 import DataExplorerTab from "../data-explorer/DataExplorerTab";
 import ExecutionsTab from "../executions/ExecutionsTab";
 import ReportsTab from "../reports/ReportsTab";
+import CollectionTab from "../collection/CollectionTab";
 import ConfigTab from "./ConfigTab";
 import OverviewTab from "./OverviewTab";
 
 const AnalysisTab = lazy(() => import("../analysis/AnalysisTab"));      // brings the chart library
-const TABS = ["overview", "configuration", "executions", "data", "analysis", "reports"] as const;
+const TABS = ["overview", "configuration", "collection", "executions", "data", "analysis", "reports"] as const;
 
 export default function ProjectPage() {
   const { t } = useTranslation();
@@ -43,6 +44,7 @@ export default function ProjectPage() {
         <Route index element={<Navigate to={`/projects/${projectId}/overview`} replace />} />
         <Route path="overview" element={<OverviewTab overview={data} projectId={projectId} />} />
         <Route path="configuration" element={<ConfigTab projectId={projectId} />} />
+        <Route path="collection" element={<CollectionTab projectId={projectId} />} />
         <Route path="executions" element={<ExecutionsTab {...shared} />} />
         <Route path="data" element={<DataExplorerTab {...shared} />} />
         <Route path="analysis" element={<AnalysisTab {...shared} />} />

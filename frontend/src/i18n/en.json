@@ -89,7 +89,8 @@
     "executions": "Runs",
     "data": "Data explorer",
     "analysis": "Analysis",
-    "reports": "Reports"
+    "reports": "Reports",
+    "collection": "Collection"
   },
   "overview": {
     "sources": "Sources",
@@ -267,7 +268,8 @@
     "static_page": "Static page",
     "dynamic_page": "JavaScript page",
     "api": "JSON API",
-    "rss_feed": "RSS feed"
+    "rss_feed": "RSS feed",
+    "file": "Imported file"
   },
   "recordType": {
     "product_offer": "product offer",
@@ -302,7 +304,13 @@
     "unchanged": "unchanged",
     "currency_changed": "currency changed",
     "done": "done",
-    "waiting": "waiting"
+    "waiting": "waiting",
+    "approved": "approved",
+    "proposed": "proposed",
+    "rejected": "rejected",
+    "imported": "imported",
+    "drift": "layout changed",
+    "content": "content changed"
   },
   "start": {
     "describe": "Describe what you want to watch",
@@ -328,7 +336,7 @@
     "none": "Nothing here yet.",
     "untitled": "New line",
     "unverified": "Suggested by AI and not checked yet. Confirm that each one exists.",
-    "scheduleLater": "Saved with the project. Automatic runs are not available yet: launch runs yourself.",
+    "scheduleLater": "Saved with the project. Switch it on in the Collection tab.",
     "fill": "To fill in: {{fields}}",
     "wrongMetric": "This measure is no longer collected. Edit or remove this line.",
     "kept": "{{kept}} of {{total}} lines kept",
@@ -419,12 +427,24 @@
     "cost": "{{tokens}} tokens · {{cost}}"
   },
   "agent": {
-    "planner": "Planner"
+    "planner": "Planner",
+    "scout": "Source Scout",
+    "extractor": "Rule writer"
   },
   "agentStep": {
     "propose": "Write a proposal",
     "check": "Check every line",
-    "plan": "Call the model"
+    "plan": "Call the model",
+    "search": "Search the web",
+    "verify": "Check every address",
+    "web_search": "Web search",
+    "probe": "Open the addresses",
+    "fetch": "Read the page",
+    "write": "Write the rules",
+    "approve": "Apply your decision",
+    "read_page": "Open the page",
+    "try_rules": "Try the rules",
+    "extract": "Call the model"
   },
   "stepKind": {
     "step": "Step",
@@ -432,5 +452,52 @@
     "tool": "Tool",
     "approval": "Approval",
     "error": "Error"
+  },
+  "collection": {
+    "schedule": "Automatic runs",
+    "scheduleHint": "Times are in the project's time zone: {{zone}}.",
+    "enabled": "Run automatically",
+    "next": "Next run: {{date}}",
+    "off": "Automatic runs are off.",
+    "weekday": "Day of the week",
+    "day": "Day of the month",
+    "save": "Save the schedule",
+    "scout": "Find sources",
+    "scoutHint": "The Scout proposes public pages and checks each one. Nothing is collected until you approve it.",
+    "scoutRun": "Propose sources",
+    "scoutWorking": "Looking for sources and checking them…",
+    "noProposals": "No proposal is waiting.",
+    "why": "Why",
+    "check": "Check",
+    "okToCollect": "allowed, reachable",
+    "blocked": "not allowed",
+    "unreachable": "not reachable",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rulesTitle": "New extraction rules to approve",
+    "rulesFound": "{{items}} items read on the page, {{filled}} of the values found.",
+    "health": "Source health",
+    "score": "Reliability",
+    "lastSuccess": "Last success",
+    "neverRun": "not run yet",
+    "drifted": "page changed",
+    "writeRules": "Write the rules with AI",
+    "writing": "Rules are being prepared",
+    "changes": "Changes seen on pages",
+    "noChanges": "No change seen yet.",
+    "when": "When",
+    "looks": "Appearance",
+    "differs": "{{share}} of the page looks different",
+    "import": "Import a file",
+    "importHint": "CSV or Excel, column names in the first row. Add a column observed_on (2026-09-30) to bring in past prices. It is read at the next run, once.",
+    "file": "File",
+    "send": "Import",
+    "imported": "{{name}} is ready for the next run.",
+    "keys": "Keys for official APIs",
+    "keysHint": "Shared by the whole organisation, encrypted, sent only to the host you name. In a source, write {{example}}.",
+    "host": "Host that may receive it",
+    "secret": "Key",
+    "addKey": "Store the key",
+    "noKeys": "No key stored."
   }
 }

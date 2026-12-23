@@ -91,7 +91,8 @@
     "executions": "Exécutions",
     "data": "Données",
     "analysis": "Analyse",
-    "reports": "Rapports"
+    "reports": "Rapports",
+    "collection": "Collecte"
   },
   "overview": {
     "sources": "Sources",
@@ -270,7 +271,8 @@
     "static_page": "Page statique",
     "dynamic_page": "Page JavaScript",
     "api": "API JSON",
-    "rss_feed": "Flux RSS"
+    "rss_feed": "Flux RSS",
+    "file": "Fichier importé"
   },
   "recordType": {
     "product_offer": "offre produit",
@@ -305,7 +307,13 @@
     "unchanged": "inchangé",
     "currency_changed": "devise modifiée",
     "done": "terminé",
-    "waiting": "en attente"
+    "waiting": "en attente",
+    "approved": "approuvée",
+    "proposed": "proposée",
+    "rejected": "refusée",
+    "imported": "importé",
+    "drift": "mise en page modifiée",
+    "content": "contenu modifié"
   },
   "start": {
     "describe": "Décrivez ce que vous voulez suivre",
@@ -331,7 +339,7 @@
     "none": "Rien pour le moment.",
     "untitled": "Nouvelle ligne",
     "unverified": "Proposé par l’IA et pas encore vérifié. Confirmez que chaque élément existe.",
-    "scheduleLater": "Enregistrée avec le projet. Les exécutions automatiques ne sont pas encore disponibles : lancez-les vous-même.",
+    "scheduleLater": "Enregistrée avec le projet. Activez-la dans l'onglet Collecte.",
     "fill": "À remplir : {{fields}}",
     "wrongMetric": "Cette mesure n’est plus collectée. Modifiez ou retirez cette ligne.",
     "kept": "{{kept}} lignes gardées sur {{total}}",
@@ -422,12 +430,24 @@
     "cost": "{{tokens}} jetons · {{cost}}"
   },
   "agent": {
-    "planner": "Planificateur"
+    "planner": "Planificateur",
+    "scout": "Éclaireur",
+    "extractor": "Rédacteur de règles"
   },
   "agentStep": {
     "propose": "Rédiger une proposition",
     "check": "Vérifier chaque ligne",
-    "plan": "Appeler le modèle"
+    "plan": "Appeler le modèle",
+    "search": "Rechercher sur le web",
+    "verify": "Vérifier chaque adresse",
+    "web_search": "Recherche web",
+    "probe": "Ouvrir les adresses",
+    "fetch": "Lire la page",
+    "write": "Écrire les règles",
+    "approve": "Appliquer votre décision",
+    "read_page": "Ouvrir la page",
+    "try_rules": "Essayer les règles",
+    "extract": "Appeler le modèle"
   },
   "stepKind": {
     "step": "Étape",
@@ -435,5 +455,52 @@
     "tool": "Outil",
     "approval": "Validation",
     "error": "Erreur"
+  },
+  "collection": {
+    "schedule": "Exécutions automatiques",
+    "scheduleHint": "Les heures suivent le fuseau du projet : {{zone}}.",
+    "enabled": "Lancer automatiquement",
+    "next": "Prochaine exécution : {{date}}",
+    "off": "Les exécutions automatiques sont désactivées.",
+    "weekday": "Jour de la semaine",
+    "day": "Jour du mois",
+    "save": "Enregistrer le calendrier",
+    "scout": "Trouver des sources",
+    "scoutHint": "L'éclaireur propose des pages publiques et vérifie chacune. Rien n'est collecté sans votre accord.",
+    "scoutRun": "Proposer des sources",
+    "scoutWorking": "Recherche et vérification des sources…",
+    "noProposals": "Aucune proposition en attente.",
+    "why": "Pourquoi",
+    "check": "Vérification",
+    "okToCollect": "autorisée, accessible",
+    "blocked": "non autorisée",
+    "unreachable": "inaccessible",
+    "approve": "Approuver",
+    "reject": "Refuser",
+    "rulesTitle": "Nouvelles règles d'extraction à approuver",
+    "rulesFound": "{{items}} éléments lus sur la page, {{filled}} des valeurs trouvées.",
+    "health": "État des sources",
+    "score": "Fiabilité",
+    "lastSuccess": "Dernier succès",
+    "neverRun": "pas encore lancée",
+    "drifted": "page modifiée",
+    "writeRules": "Écrire les règles avec l'IA",
+    "writing": "Règles en préparation",
+    "changes": "Changements observés",
+    "noChanges": "Aucun changement observé.",
+    "when": "Quand",
+    "looks": "Apparence",
+    "differs": "{{share}} de la page a changé d'aspect",
+    "import": "Importer un fichier",
+    "importHint": "CSV ou Excel, noms des colonnes en première ligne. Ajoutez une colonne observed_on (2026-09-30) pour importer d'anciens prix. Le fichier est lu une seule fois, à la prochaine exécution.",
+    "file": "Fichier",
+    "send": "Importer",
+    "imported": "{{name}} est prêt pour la prochaine exécution.",
+    "keys": "Clés des API officielles",
+    "keysHint": "Partagées par toute l'organisation, chiffrées, envoyées uniquement à l'hôte indiqué. Dans une source, écrivez {{example}}.",
+    "host": "Hôte autorisé à la recevoir",
+    "secret": "Clé",
+    "addKey": "Enregistrer la clé",
+    "noKeys": "Aucune clé enregistrée."
   }
 }
