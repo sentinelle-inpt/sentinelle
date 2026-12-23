@@ -52,6 +52,14 @@ class AnalysisType(str, Enum):
     PRICE_MONITORING = "price_monitoring"             # changes since the previous execution
     SWOT = "swot"                                     # data-derived SWOT per competitor
     TREND_DETECTION = "trend_detection"               # keyword and share-of-voice trends in news
+    PRICE_INDEX = "price_index"                       # price level of each competitor, country by country
+    PROMOTIONS = "promotions"                         # announced or observed discounts
+    ASSORTMENT = "assortment"                         # what others sell and a competitor does not
+    SENTIMENT = "sentiment"                           # tone of news about each competitor (needs the AI)
+    ANOMALIES = "anomalies"                           # values far from their own history
+    FORECAST = "forecast"                             # short price forecast with its uncertainty
+    BATTLECARDS = "battlecards"                       # one page per competitor, from the other analyses
+    BRIEFING = "briefing"                             # what matters most in this run
 
 
 class ReportFormat(str, Enum):

@@ -9,6 +9,7 @@ Every part of the platform talks to the others ONLY through these models:
 
 Change a model only through a pull request approved by every part that uses it.
 """
+from .dashboards import DashboardSpec, QueryFilter, SemanticQuery, Widget
 from .enums import (AnalysisType, ExecutionStatus, ProjectStatus, RecordType, ReportFormat,
                     SourceType, TaskStatus, TaskType)
 from .models import (AcquisitionOutput, AnalysisResult, AnalysisSettings, AttributeSpec, ChartSpec, CollectionSettings,
@@ -25,6 +26,7 @@ __all__ = [
     "ProcessingOutput", "ProjectConfig", "QualityReport", "SourceSpec", "TaskOutcome",
     "AttributeSpec", "DateRange", "EntityType", "FxRate", "Metric", "ProjectTemplate", "TemplateSource",
     "generic_entity_type", "load_template", "load_templates",
+    "DashboardSpec", "QueryFilter", "SemanticQuery", "Widget",
     "ChartSpec", "Competitor", "Kpi", "NewsQuery", "ScheduleSpec", "PlanItem", "PlanSuggestion", "ProjectPlan",
     "SourceItem", "compile_plan", "plan_item",
     "UnsafeURLError", "resolve_public", "validate_url",

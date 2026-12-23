@@ -99,7 +99,7 @@ def process_records(raw: list[ExtractedRecord], default_currency: str | None = N
     # deduplicate: same competitor + entity + variant + price in the same country = same offer
     seen: set[tuple[Any, ...]] = set()
     for p in out:
-        identity = (p.competitor, p.entity_type, p.entity, p.variant, p.price, p.currency, p.country, p.record_type)
+        identity = (p.competitor, p.entity_type, p.entity, p.variant, p.price, p.currency, p.country, p.record_type, p.observed_at.date())
         p.is_duplicate = identity in seen
         seen.add(identity)
     kept = [p for p in out if not p.is_duplicate]
