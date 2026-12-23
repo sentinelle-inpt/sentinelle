@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>{{ project.name }} – execution report</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 9pt; color: #6b7280; } }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; color: #111827; }
+  h1 { font-size: 20pt; margin: 0 0 4px; } h2 { font-size: 13pt; margin: 22px 0 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
+  .meta { color: #6b7280; font-size: 9.5pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 9.5pt; }
+  th, td { border-bottom: 1px solid #e5e7eb; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { color: #374151; background: #f3f4f6; } td.num { text-align: right; }
+  .best { background: #dcfce7; font-weight: bold; }
+  .finding { border-left: 3px solid #2563eb; padding: 4px 10px; margin: 8px 0; }
+  .finding b { display: block; } .small { font-size: 8.5pt; color: #6b7280; word-break: break-all; }
+  .warn { color: #b45309; }
+  table.swot td { vertical-align: top; border: 1px solid #e5e7eb; } table.swot ul { margin: 4px 0 0 16px; padding: 0; }
+</style></head>
+<body>
+<h1>{{ project.name }}</h1>
+<div class="meta">Execution {{ execution.id }} · configuration v{{ execution.config_version }} · status {{ execution.status }} · generated {{ generated_at }}</div>
+{% if project.objective %}<p><b>Objective:</b> {{ project.objective }}</p>{% endif %}
+
+<h2>Key findings</h2>
+{% for r in results %}{% for f in r.findings %}
+<div class="finding"><b>{{ f.title }}</b>{{ f.detail }} <i>(confidence: {{ f.confidence }})</i>
+  <div class="small">Evidence: {% for e in f.evidence[:4] %}{{ e.source_url }} (record {{ e.raw_record_id|string|truncate(8, True, '') }}){% if not loop.last %} · {% endif %}{% endfor %}</div></div>
+{% else %}<p>{{ r.summary }}</p>{% endfor %}{% endfor %}
+
+{% if comp %}
+<h2>Competitor comparison</h2>
+<p>{{ comp.summary }}</p>
+<table><tr><th>Product</th>{% for c in competitors %}<th>{{ c }}</th>{% endfor %}<th>Cheapest</th><th>Gap</th></tr>
+{% for r in rows %}<tr><td>{{ r.entity }}</td>
+  {% for c in competitors %}<td class="num {% if r.cheapest == c %}best{% endif %}">{% if r[c] is not none %}{{ "{:,.0f}".format(r[c]).replace(",", " ") }}{% else %}—{% endif %}</td>{% endfor %}
+  <td>{{ r.cheapest or "—" }}</td><td class="num">{% if r.gap_pct is not none %}{{ r.gap_pct }}%{% else %}—{% endif %}</td></tr>{% endfor %}
+</table>
+<table><tr><th>Competitor</th><th>Offers</th><th>Cheapest on</th><th>Avg price index</th></tr>
+{% for p in profile %}<tr><td>{{ p.competitor }}</td><td class="num">{{ p.offers }}</td><td class="num">{{ p.cheapest_on }}</td><td class="num">{{ p.avg_price_index if p.avg_price_index is not none else "—" }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+{% for r in results if r.analysis_type.value == "price_monitoring" %}
+<h2>Price monitoring</h2><p>{{ r.summary }}</p>
+{% if r.table %}<table><tr><th>Competitor</th><th>Product</th><th>Previous</th><th>Current</th><th>Change</th></tr>
+{% for t in r.table %}<tr><td>{{ t.competitor }}</td><td>{{ t.entity }}</td><td class="num">{{ t.previous if t.previous is not none else "—" }}</td><td class="num">{{ t.current }}</td><td>{{ t.change }}{% if t.change_pct %} ({{ t.change_pct }}%){% endif %}</td></tr>{% endfor %}</table>{% endif %}
+{% endfor %}
+
+{% for r in results if r.analysis_type.value == "swot" %}
+<h2>SWOT per competitor (data-derived)</h2><p>{{ r.summary }}</p>
+{% for row in r.table %}
+<h3 style="font-size:11pt;margin:12px 0 4px">{{ row.competitor }}{% if row.price_index %} · price index {{ row.price_index }}{% endif %}</h3>
+<table class="swot"><tr>
+  <td style="width:50%"><b>Strengths</b><ul>{% for i in row.strengths %}<li>{{ i.text }}</li>{% else %}<li class="small">none found in the data</li>{% endfor %}</ul></td>
+  <td><b>Weaknesses</b><ul>{% for i in row.weaknesses %}<li>{{ i.text }}</li>{% else %}<li class="small">none found in the data</li>{% endfor %}</ul></td></tr>
+<tr>
+  <td><b>Opportunities</b><ul>{% for i in row.opportunities %}<li>{{ i.text }}</li>{% else %}<li class="small">none found in the data</li>{% endfor %}</ul></td>
+  <td><b>Threats</b><ul>{% for i in row.threats %}<li>{{ i.text }}</li>{% else %}<li class="small">none found in the data</li>{% endfor %}</ul></td></tr>
+</table>
+{% endfor %}{% endfor %}
+
+{% for r in results if r.analysis_type.value == "trend_detection" %}
+<h2>News trends</h2><p>{{ r.summary }}</p>
+{% if r.secondary_table %}<table><tr><th>Competitor</th><th>Mentions</th><th>Share of voice</th></tr>
+{% for s in r.secondary_table %}<tr><td>{{ s.competitor }}</td><td class="num">{{ s.mentions }}</td><td class="num">{{ s.share_pct }}%</td></tr>{% endfor %}</table>{% endif %}
+{% if r.table %}<table><tr><th>Term</th><th>Kind</th><th>Now</th><th>Before</th><th>Trend</th></tr>
+{% for t in r.table[:15] %}<tr><td>{{ t.term }}</td><td>{{ t.kind }}</td><td class="num">{{ t.current }}</td><td class="num">{{ t.previous if t.previous is not none else "—" }}</td><td>{{ t.trend }}</td></tr>{% endfor %}</table>{% endif %}
+{% endfor %}
+
+<h2>Data collection and quality</h2>
+<table><tr><th>Source</th><th>Status</th><th>Records</th><th>Notes</th></tr>
+{% for t in tasks %}<tr><td>{{ t.source_name }}</td><td>{{ t.status.value }}</td><td class="num">{{ t.records }}</td><td class="small">{{ t.error or "" }} {{ t.notes|join("; ") }}</td></tr>{% endfor %}</table>
+{% if quality %}<p>{{ quality.raw_records }} raw records → {{ quality.processed_records }} processed ({{ quality.duplicates_removed }} duplicates removed).
+Completeness: {% for k, v in quality.completeness.items() %}{{ k }} {{ (v*100)|round|int }}%{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% for w in quality.warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}{% endif %}
+
+<h2>Limitations</h2>
+<ul>{% for r in results %}{% for l in r.limitations %}<li>{{ l }}</li>{% endfor %}{% endfor %}</ul>
+<p class="small">Method versions: {% for r in results %}{{ r.analysis_type.value }} v{{ r.method_version }}{% if not loop.last %}, {% endif %}{% endfor %}. Every figure links to a stored page snapshot through its record id.</p>
+</body></html>
