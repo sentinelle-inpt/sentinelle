@@ -25,7 +25,7 @@ class RegisterIn(BaseModel):
 
 class TokenOut(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105
 
 
 class UserOut(ORM):
@@ -165,12 +165,12 @@ class ProcessedRecordOut(ORM):
 
 class RawPage(BaseModel):
     total: int
-    items: list["RawRecordOut"]
+    items: list[RawRecordOut]
 
 
 class ProcessedPage(BaseModel):
     total: int
-    items: list["ProcessedRecordOut"]
+    items: list[ProcessedRecordOut]
 
 
 class AnalysisResultOut(ORM):

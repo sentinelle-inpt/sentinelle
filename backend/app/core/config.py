@@ -15,11 +15,11 @@ class Settings(BaseSettings):
 
     app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "sqlite:///./sentinelle.db"
-    jwt_secret: str = Field("dev-only-secret-change-me-0123456789abcdef", min_length=32, repr=False)
-    jwt_minutes: int = Field(720, alias="JWT_EXPIRE_MINUTES", gt=0)
-    broker_url: str = Field("redis://localhost:6379/0", alias="CELERY_BROKER_URL", repr=False)
+    jwt_secret: str = Field(default="dev-only-secret-change-me-0123456789abcdef", min_length=32, repr=False)
+    jwt_minutes: int = Field(default=720, alias="JWT_EXPIRE_MINUTES", gt=0)
+    broker_url: str = Field(default="redis://localhost:6379/0", alias="CELERY_BROKER_URL", repr=False)
     # Eager mode = no Redis/worker needed: the pipeline runs in a background thread of the API.
-    celery_eager: bool = Field(False, alias="CELERY_TASK_ALWAYS_EAGER")
+    celery_eager: bool = Field(default=False, alias="CELERY_TASK_ALWAYS_EAGER")
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://127.0.0.1:5173",
                                                     "http://localhost:5183"]
     demo_site_url: str = "http://demo-sites"

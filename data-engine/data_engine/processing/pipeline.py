@@ -31,7 +31,7 @@ def process_records(raw: list[ExtractedRecord], default_currency: str | None = N
     canon = canonical_names([n for n in names if n])
 
     out: list[ProcessedRecord] = []
-    for r, name in zip(raw, names):
+    for r, name in zip(raw, names, strict=True):
         f = r.fields
         price_raw = _first(f, PRICE_FIELDS)
         body = clean_text(name, _first(f, TEXT_FIELDS))

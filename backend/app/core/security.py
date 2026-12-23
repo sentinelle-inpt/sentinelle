@@ -37,9 +37,9 @@ def current_user(token: str = Depends(oauth2), db: Session = Depends(get_db),
     from ..models import Membership, User
     try:
         user_id = UUID(jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])["sub"])
-    except Exception:
+    except (jwt.InvalidTokenError, KeyError, ValueError):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token",
-                            headers={"WWW-Authenticate": "Bearer"})
+                            headers={"WWW-Authenticate": "Bearer"}) from None
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")

@@ -104,4 +104,4 @@ def evidence_file(key: str, ex: Execution = Depends(get_execution)):
     try:
         return Response(get_storage().get(key), media_type=media)
     except Exception:
-        raise HTTPException(404, "File not found")
+        raise HTTPException(404, "File not found") from None

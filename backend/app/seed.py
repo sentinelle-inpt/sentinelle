@@ -8,6 +8,7 @@ Login: demo@sentinelle.ma / Demo2026!
 from __future__ import annotations
 
 import argparse
+import time
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -16,7 +17,7 @@ from sentinelle_contracts import AnalysisSettings, AnalysisType, CollectionSetti
 from sentinelle_contracts import ProjectConfig as ConfigSettings
 
 from .api.auth import create_account
-from .api.projects import save_config
+from .api.projects import latest_config, save_config
 from .core.config import settings
 from .core.db import SessionLocal, check_database
 from .core.security import hash_password
@@ -58,7 +59,7 @@ def demo_sources(site: str) -> list[dict]:
     ]
 
 
-def seed(site: str) -> None:
+def seed(site: str, run: bool = False) -> None:
     check_database()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == EMAIL))
@@ -87,10 +88,29 @@ def seed(site: str) -> None:
             for s in demo_sources(site.rstrip("/")):
                 db.add(DataSource(project_id=project.id, **s))
         db.commit()
+        if run:
+            from .models import Execution
+            from .pipeline import start_execution
+            cfg = latest_config(db, project)
+            ex = Execution(project_id=project.id, config_id=cfg.id, config_version=cfg.version, status="pending")
+            db.add(ex)
+            project.status = "active"
+            db.commit()
+            start_execution(ex.id, ex.organisation_id)
+            for _ in range(120):
+                db.refresh(ex)
+                if ex.finished_at:
+                    break
+                time.sleep(1)
+            print(f"First run: {ex.status}")
+            if ex.status not in ("completed", "partially_completed"):
+                raise SystemExit(1)
     print(f"Demo ready. Log in with {EMAIL} / {PASSWORD}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", default=settings.demo_site_url, help="base URL of the demo shops")
-    seed(ap.parse_args().site)
+    ap.add_argument("--run", action="store_true", help="also launch a first execution and wait for it")
+    args = ap.parse_args()
+    seed(args.site, args.run)

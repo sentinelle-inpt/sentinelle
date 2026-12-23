@@ -81,9 +81,9 @@ class Project(TenantOwned, Base):
     status: Mapped[str] = mapped_column(String(20), default="draft")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
-    configs: Mapped[list["ProjectConfig"]] = relationship(back_populates="project", order_by="ProjectConfig.version",
+    configs: Mapped[list[ProjectConfig]] = relationship(back_populates="project", order_by="ProjectConfig.version",
                                                           cascade="all, delete-orphan")
-    sources: Mapped[list["DataSource"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    sources: Mapped[list[DataSource]] = relationship(back_populates="project", cascade="all, delete-orphan")
 
 
 class ProjectConfig(TenantOwned, Base):
@@ -127,7 +127,7 @@ class Execution(TenantOwned, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    tasks: Mapped[list["Task"]] = relationship(cascade="all, delete-orphan", order_by="Task.started_at")
+    tasks: Mapped[list[Task]] = relationship(cascade="all, delete-orphan", order_by="Task.started_at")
 
 
 class Task(TenantOwned, Base):

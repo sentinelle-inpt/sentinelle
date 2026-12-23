@@ -116,7 +116,7 @@ def add_source(body: SourceIn, project: Project = Depends(get_project), db: Sess
     try:
         validate_url(body.url)                        # SSRF check #1, at registration (DQ-03)
     except UnsafeURLError as e:
-        raise HTTPException(422, f"Unsafe URL refused: {e}")
+        raise HTTPException(422, f"Unsafe URL refused: {e}") from e
     src = DataSource(project_id=project.id, **body.model_dump(mode="json"))
     db.add(src)
     db.commit()
