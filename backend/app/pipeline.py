@@ -11,24 +11,27 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from celery import chain
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_engine.acquisition import run_acquisition
-from data_engine.analytics import run_analyses
+from data_engine.analytics import in_scope, run_analyses
 from data_engine.common.storage import get_storage
 from data_engine.processing import process_records
 from data_engine.reporting import render_csv, render_pdf
 from sentinelle_contracts import (AnalysisResult as AnalysisResultModel, ExtractedRecord,
-                                  ProcessedRecord as ProcessedModel, ProjectConfig as ConfigSettings,
-                                  QualityReport, SourceSpec, SourceType, TaskOutcome, TaskStatus)
+                                  ProcessedRecord as ProcessedModel, QualityReport, RecordType, SourceSpec, TaskOutcome, TaskStatus)
 
+from .configs import read_settings
 from .core.db import SessionLocal
 from .core.tenancy import set_tenant
-from .models import (AnalysisResult, Collection, DataRecord, DataSource, Execution, ProcessedRecord,
+from .fx import fx_table
+from .models import (AnalysisResult, Collection, DataRecord, DataSource, Entity, Execution, Observation, ProcessedRecord,
                      Project, ProjectConfig, Report, Task)
 from .worker import celery_app
 
@@ -74,9 +77,45 @@ def _fail(execution_id: UUID, organisation_id: str, err: Exception) -> None:
 def _to_processed_model(p: ProcessedRecord) -> ProcessedModel:
     return ProcessedModel(processed_id=p.id, raw_record_id=p.raw_record_id, execution_id=p.execution_id,
                           source_id=p.source_id or p.raw_record_id, competitor=p.competitor,
-                          record_type=p.record_type, entity=p.entity, price=p.price, currency=p.currency,
+                          record_type=p.record_type, entity_type=p.entity_type, entity=p.entity,
+                          variant=p.variant or (p.attributes or {}).get("storage"), country=p.country,
+                          observed_at=_utc(p.observed_at) or _now(), metrics=p.metrics or {}, price=p.price, currency=p.currency,
                           availability=p.availability, clean_text=p.clean_text, language=p.language,
                           keywords=p.keywords or [], attributes=p.attributes or {}, source_url=p.source_url)
+
+
+def _utc(d: datetime | None) -> datetime | None:
+    """SQLite forgets the timezone: everything is stored in UTC."""
+    return d.replace(tzinfo=timezone.utc) if d and d.tzinfo is None else d
+
+
+def _source_facts(spec: SourceSpec | None) -> dict[str, Any]:
+    if spec is None:
+        return {}
+    facts: dict[str, Any] = {"country": spec.country, "currency": spec.currency, "entity_type": spec.entity_type}
+    if spec.entity_type:                  # an API or feed that lists entities is treated like a page that does
+        facts["record_type"] = RecordType.PRODUCT_OFFER
+    return facts
+
+
+def _observe(db: Session, ex: Execution, records: list[ProcessedModel], entities: dict[tuple[str, str], Entity]) -> None:
+    """Turn each record into one row per measured value, linked to a stable entity."""
+    for p in records:
+        if p.record_type != RecordType.PRODUCT_OFFER or not p.entity or not p.entity_type:
+            continue
+        key = (p.entity_type, p.entity[:300])
+        if key not in entities:
+            entities[key] = Entity(project_id=ex.project_id, entity_type=key[0], name=key[1])
+            db.add(entities[key])
+            db.flush()
+        common = {"project_id": ex.project_id, "execution_id": ex.id, "processed_id": p.processed_id,
+                  "entity_id": entities[key].id, "variant": p.variant, "competitor": p.competitor,
+                  "country": p.country, "observed_at": p.observed_at}
+        for metric, m in p.metrics.items():
+            db.add(Observation(**common, metric=metric, value=m.value, unit=m.unit, currency=m.currency))
+        if p.availability:
+            db.add(Observation(**common, metric="availability", text_value=p.availability,
+                               value=None if p.availability == "unknown" else float(p.availability == "in_stock")))
 
 
 # --------------------------------------------------------------------------- stage 1: acquisition (M3)
@@ -87,12 +126,9 @@ def acquire(execution_id: str, organisation_id: str) -> str:
         with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "acquisition", "acquisition started")
-            cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
-            sources = db.scalars(select(DataSource).where(DataSource.project_id == ex.project_id,
-                                                          DataSource.status == "active")).all()
-            specs = [SourceSpec(source_id=s.id, name=s.name, url=s.url, source_type=SourceType(s.source_type),
-                                competitor=s.competitor, extraction_schema=s.extraction_schema, wait_for=s.wait_for)
-                     for s in sources]
+            cfg = read_settings(db.get(ProjectConfig, ex.config_id))
+            existing = set(db.scalars(select(DataSource.id).where(DataSource.project_id == ex.project_id)))
+            specs = [s for s in cfg.sources or [] if s.source_id in existing]     # a deleted source is not collected
             out = run_acquisition(specs, execution_id=ex.id, project_id=ex.project_id,
                                   config_version=ex.config_version, storage=get_storage(),
                                   objective=cfg.objective, max_items=cfg.collection.max_items_per_source)
@@ -130,21 +166,30 @@ def process(execution_id: str, organisation_id: str) -> str:
         with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "processing", "processing started")
-            cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
+            cfg = read_settings(db.get(ProjectConfig, ex.config_id))
+            specs = {s.source_id: s for s in cfg.sources or []}
             rows = db.scalars(select(DataRecord).where(DataRecord.execution_id == eid)).all()
             raw = [ExtractedRecord(record_id=r.id, execution_id=eid, project_id=ex.project_id,
                                    config_version=ex.config_version, source_id=r.source_id or r.id,
-                                   source_url=r.source_url, competitor=r.competitor, record_type=r.record_type,
-                                   fields=r.fields, raw_storage_key=r.raw_storage_key,
-                                   content_hash=r.content_hash) for r in rows]
+                                   source_url=r.source_url, competitor=r.competitor, fields=r.fields, raw_storage_key=r.raw_storage_key, collected_at=_utc(r.collected_at),
+                                   content_hash=r.content_hash, **{"record_type": r.record_type, **_source_facts(specs.get(r.source_id))}) for r in rows]
+            entities = {(e.entity_type, e.name): e for e in db.scalars(select(Entity).where(Entity.project_id == ex.project_id))}
+            known: dict[str, list[str]] = {}
+            for kind, name in entities:
+                known.setdefault(kind, []).append(name)
             started = _now()
-            out = process_records(raw, default_currency=cfg.analysis.currency)
+            out = process_records(raw, default_currency=cfg.analysis.currency, entity_types=cfg.entity_types, known=known)
             for p in out.records:
                 db.add(ProcessedRecord(id=p.processed_id, execution_id=eid, raw_record_id=p.raw_record_id,
                                        source_id=p.source_id, competitor=p.competitor, record_type=p.record_type.value,
-                                       entity=p.entity, price=p.price, currency=p.currency,
+                                       entity_type=p.entity_type, entity=(p.entity or "")[:300] or None, variant=p.variant,
+                                       country=p.country, observed_at=p.observed_at,
+                                       metrics={k: m.model_dump() for k, m in p.metrics.items()},
+                                       price=p.price, currency=p.currency,
                                        availability=p.availability, clean_text=p.clean_text, language=p.language,
                                        keywords=p.keywords, attributes=p.attributes, source_url=p.source_url))
+            db.flush()
+            _observe(db, ex, out.records, entities)
             ex.quality = out.quality.model_dump()
             db.add(Task(execution_id=eid, source_name="All records", task_type="processing", status="succeeded",
                         records=len(out.records), notes=out.quality.warnings, started_at=started, finished_at=_now()))
@@ -167,24 +212,32 @@ def analyse(execution_id: str, organisation_id: str) -> str:
         with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "analysis", "analysis started")
-            cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
-            current = [_to_processed_model(p) for p in
-                       db.scalars(select(ProcessedRecord).where(ProcessedRecord.execution_id == eid))]
+            cfg = read_settings(db.get(ProjectConfig, ex.config_id))
+            today = _now().astimezone(ZoneInfo(cfg.collection.timezone)).date()
+            everything = [_to_processed_model(p) for p in
+                          db.scalars(select(ProcessedRecord).where(ProcessedRecord.execution_id == eid))]
+            current = in_scope(everything, cfg.collection, today)
             prev_ex = db.scalar(select(Execution).where(
                 Execution.project_id == ex.project_id, Execution.id != eid,
                 Execution.status.in_(["completed", "partially_completed"]),
                 Execution.created_at < ex.created_at).order_by(Execution.created_at.desc()).limit(1))
-            previous = [_to_processed_model(p) for p in db.scalars(
-                select(ProcessedRecord).where(ProcessedRecord.execution_id == prev_ex.id))] if prev_ex else None
+            previous = in_scope([_to_processed_model(p) for p in db.scalars(
+                select(ProcessedRecord).where(ProcessedRecord.execution_id == prev_ex.id))],
+                cfg.collection, today) or None if prev_ex else None
             started = _now()
             results = run_analyses(current, cfg.analysis, execution_id=eid,
-                                   config_version=ex.config_version, previous=previous)
+                                   config_version=ex.config_version, previous=previous,
+                                   fx=fx_table(db, cfg.analysis.max_rate_age_days),
+                                   ignore_words=[w for t in cfg.entity_types for w in t.ignore_words])
             for r in results:
                 db.add(AnalysisResult(execution_id=eid, config_id=ex.config_id, config_version=ex.config_version,
                                       analysis_type=r.analysis_type.value, payload=r.model_dump(mode="json")))
             db.add(Task(execution_id=eid, source_name=", ".join(r.analysis_type.value for r in results),
                         task_type="analysis", status="succeeded", records=len(results),
                         started_at=started, finished_at=_now()))
+            if len(current) < len(everything):
+                ex.log = [*ex.log, f"{_now():%H:%M:%S} analysis: {len(everything) - len(current)} record(s) outside the "
+                                   "project's countries, dates, languages or keywords were left out"]
             ex.log = [*ex.log, f"{_now():%H:%M:%S} analysis: {len(results)} module(s)"]
             db.commit()
         return execution_id
@@ -204,7 +257,7 @@ def report(execution_id: str, organisation_id: str) -> str:
             ex = db.get(Execution, eid)
             _stage(db, ex, "reporting", "reporting started")
             project = db.get(Project, ex.project_id)
-            cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
+            cfg = read_settings(db.get(ProjectConfig, ex.config_id))
             result_rows = db.scalars(select(AnalysisResult).where(AnalysisResult.execution_id == eid)).all()
             results = [AnalysisResultModel(**r.payload) for r in result_rows]
             acq = db.scalars(select(Task).where(Task.execution_id == eid, Task.task_type == "acquisition")).all()

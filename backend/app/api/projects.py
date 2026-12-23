@@ -8,8 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from sentinelle_contracts import ProjectConfig as ConfigSettings
-from sentinelle_contracts import SourceType, UnsafeURLError, validate_url
+from sentinelle_contracts import ProjectTemplate, SourceType, UnsafeURLError, load_templates, validate_url
 
+from ..configs import latest_config, read_settings, save_config
+from ..core.config import settings as app_settings
 from ..core.db import get_db
 from ..core.security import current_user
 from ..models import DataSource, Execution, Project, ProjectConfig, User
@@ -20,20 +22,12 @@ from .deps import get_project, workspace_ids
 router = APIRouter(prefix="/api", tags=["projects"])
 
 
-def latest_config(db: Session, project: Project) -> ProjectConfig | None:
-    return db.scalar(select(ProjectConfig).where(ProjectConfig.project_id == project.id)
-                     .order_by(ProjectConfig.version.desc()).limit(1))
-
-
-def save_config(db: Session, project: Project, settings: ConfigSettings) -> ProjectConfig:
-    """Never edits a version in place: a changed configuration becomes version N+1 (R-07)."""
-    last = latest_config(db, project)
-    data = settings.model_dump(mode="json")
-    if last and last.settings == data:
-        return last
-    cfg = ProjectConfig(project_id=project.id, version=(last.version + 1) if last else 1, settings=data)
-    db.add(cfg)
-    return cfg
+@router.get("/templates", response_model=list[ProjectTemplate])
+def list_templates(_: User = Depends(current_user)):
+    """Ready-made configurations. The address of the demo pages is filled in."""
+    site = app_settings.demo_site_url.rstrip("/")
+    return [t.model_copy(update={"sources": [s.model_copy(update={"url": s.url.replace("{demo_site}", site)})
+                                             for s in t.sources]}) for t in load_templates().values()]
 
 
 @router.get("/projects", response_model=list[ProjectOut])
@@ -123,6 +117,21 @@ def add_source(body: SourceIn, project: Project = Depends(get_project), db: Sess
     return src
 
 
+@router.patch("/projects/{project_id}/sources/{source_id}", response_model=SourceOut)
+def update_source(source_id: UUID, body: SourceIn, project: Project = Depends(get_project), db: Session = Depends(get_db)):
+    src = db.get(DataSource, source_id)
+    if src is None or src.project_id != project.id:
+        raise HTTPException(404, "Source not found")
+    try:
+        validate_url(body.url)
+    except UnsafeURLError as e:
+        raise HTTPException(422, f"Unsafe URL refused: {e}") from e
+    for k, v in body.model_dump(mode="json").items():
+        setattr(src, k, v)
+    db.commit()
+    return src
+
+
 @router.delete("/projects/{project_id}/sources/{source_id}", status_code=204)
 def delete_source(source_id: UUID, project: Project = Depends(get_project), db: Session = Depends(get_db)):
     src = db.get(DataSource, source_id)
@@ -136,7 +145,7 @@ def delete_source(source_id: UUID, project: Project = Depends(get_project), db: 
 def validation_errors(db: Session, project: Project) -> list[str]:
     errors = []
     cfg = latest_config(db, project)
-    if cfg is None or not ConfigSettings(**cfg.settings).objective.strip():
+    if cfg is None or not read_settings(cfg).objective.strip():
         errors.append("Define the project's objective.")
     if not project.sources:
         errors.append("Add at least one source.")

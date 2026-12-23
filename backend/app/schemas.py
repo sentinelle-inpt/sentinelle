@@ -6,10 +6,10 @@ from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from sentinelle_contracts import ProjectConfig as ConfigSettings
-from sentinelle_contracts import SourceType
+from sentinelle_contracts import SourceType, load_template
 
 
 class ORM(BaseModel):
@@ -67,6 +67,14 @@ class ConfigOut(ORM):
     settings: ConfigSettings
     created_at: datetime
 
+    @field_validator("settings", mode="before")
+    @classmethod
+    def _v1(cls, v: Any) -> Any:
+        from .configs import V1_TEMPLATE
+        if isinstance(v, dict) and "entity_types" not in v:
+            return {**v, "entity_types": load_template(V1_TEMPLATE).config.entity_types}
+        return v
+
 
 class SourceIn(BaseModel):
     name: str
@@ -75,6 +83,9 @@ class SourceIn(BaseModel):
     competitor: Optional[str] = None
     extraction_schema: Optional[dict[str, Any]] = None
     wait_for: Optional[str] = None
+    country: Optional[str] = Field(default=None, pattern=r"^[A-Z]{2}$")
+    currency: Optional[str] = Field(default=None, pattern=r"^[A-Z]{3}$")
+    entity_type: Optional[str] = None
 
 
 class SourceOut(ORM):
@@ -85,6 +96,9 @@ class SourceOut(ORM):
     competitor: Optional[str]
     extraction_schema: Optional[dict[str, Any]]
     wait_for: Optional[str]
+    country: Optional[str]
+    currency: Optional[str]
+    entity_type: Optional[str]
     status: str
 
 
@@ -153,7 +167,11 @@ class ProcessedRecordOut(ORM):
     raw_record_id: UUID
     competitor: Optional[str]
     record_type: str
+    entity_type: Optional[str]
     entity: Optional[str]
+    variant: Optional[str]
+    country: Optional[str]
+    observed_at: Optional[datetime]
     price: Optional[float]
     currency: Optional[str]
     availability: Optional[str]
@@ -185,6 +203,12 @@ class ReportOut(ORM):
     id: UUID
     format: str
     created_at: datetime
+
+
+# exchange rates
+class FxImportOut(BaseModel):
+    imported: int
+    currencies: list[str]
 
 
 RawPage.model_rebuild()

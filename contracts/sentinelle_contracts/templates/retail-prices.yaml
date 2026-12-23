@@ -1,0 +1,19 @@
+icon: shopping-cart
+industry: Retail
+name: {en: Retail prices, fr: Prix de détail, ar: أسعار التجزئة}
+description:
+  en: Follow prices, stock and promotions of any product range across online shops.
+  fr: Suivre les prix, le stock et les promotions d'une gamme de produits dans plusieurs boutiques en ligne.
+  ar: متابعة الأسعار والمخزون والعروض لأي مجموعة منتجات في المتاجر الإلكترونية.
+config:
+  entity_types:
+    - key: product
+      label: Product
+      attributes:
+        - {key: name, label: Name, fields: [product_name, title], required: true}
+        - {key: brand, label: Brand}
+        - {key: price, label: Price, type: money, fields: [price_raw], metric: true}
+        - {key: list_price, label: Price before discount, type: money, fields: [old_price], metric: true}
+        - {key: availability, label: Availability, type: enum, vocabulary: availability, fields: [stock]}
+        - {key: rating, label: Rating, type: number, metric: true}
+  analysis: {modules: [competitor_comparison, price_monitoring, swot], currency: EUR}

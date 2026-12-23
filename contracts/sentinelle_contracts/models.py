@@ -6,17 +6,86 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Literal, Optional
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .enums import AnalysisType, RecordType, SourceType, TaskStatus
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# --------------------------------------------------------------------------- what is observed
+AttributeType = Literal["string", "number", "quantity", "money", "enum", "date", "boolean", "url", "text"]
+KEY = r"^[a-z][a-z0-9_]{0,39}$"
+
+
+class AttributeSpec(BaseModel):
+    """One property of an entity and how to normalise it."""
+    key: str = Field(pattern=KEY)
+    label: str = ""
+    type: AttributeType = "string"
+    fields: list[str] = Field(default_factory=list)       # names used by extraction schemas, besides `key`
+    units: dict[str, str] = Field(default_factory=dict)   # quantity: written form -> unit, e.g. {"Go": "GB"}
+    vocabulary: Optional[str] = None                      # enum: name of a shared vocabulary
+    values: dict[str, list[str]] = Field(default_factory=dict)   # enum: label -> accepted wordings
+    metric: bool = False                                  # stored as an observation, usable in charts
+    required: bool = False
+
+
+class EntityType(BaseModel):
+    """What a project observes: a product, a pricing plan, a loan offer, a vacancy..."""
+    key: str = Field(default="product", pattern=KEY)
+    label: str = "Product"
+    attributes: list[AttributeSpec] = Field(default_factory=list)
+    name_from: str = "name"                               # attribute that names the entity
+    ignore_words: list[str] = Field(default_factory=list) # not significant when matching (brand names...)
+    variant_on: list[str] = Field(default_factory=list)   # a variant is only compared with the same variant
+    match_threshold: int = Field(default=95, ge=50, le=100)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> EntityType:
+        keys = [a.key for a in self.attributes]
+        if len(keys) != len(set(keys)):
+            raise ValueError(f"entity type '{self.key}' has two attributes with the same key")
+        if missing := {self.name_from, *self.variant_on} - set(keys):
+            raise ValueError(f"entity type '{self.key}' refers to unknown attributes: {', '.join(sorted(missing))}")
+        return self
+
+
+def generic_entity_type() -> EntityType:
+    return EntityType(attributes=[
+        AttributeSpec(key="name", label="Name", fields=["product_name", "title"], required=True),
+        AttributeSpec(key="price", label="Price", type="money", fields=["price_raw"], metric=True),
+        AttributeSpec(key="availability", label="Availability", type="enum", vocabulary="availability", fields=["stock"]),
+        AttributeSpec(key="description", label="Description", type="text", fields=["summary", "text"])])
+
+
+class DateRange(BaseModel):
+    """Either the last N days, or fixed dates. Empty = everything."""
+    last_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    start: Optional[date] = None
+    end: Optional[date] = None
+
+    @model_validator(mode="after")
+    def _ordered(self) -> DateRange:
+        if self.start and self.end and self.start > self.end:
+            raise ValueError("the date range ends before it starts")
+        return self
+
+    def bounds(self, today: date) -> tuple[Optional[date], Optional[date]]:
+        if self.last_days:
+            return today - timedelta(days=self.last_days), None
+        return self.start, self.end
+
+    def contains(self, moment: datetime, today: date) -> bool:
+        start, end = self.bounds(today)
+        day = moment.date()
+        return (start is None or day >= start) and (end is None or day <= end)
 
 
 # --------------------------------------------------------------------------- configuration
@@ -32,29 +101,76 @@ class SourceSpec(BaseModel):
     # RSS:   optional {"max_items": 30}
     extraction_schema: Optional[dict[str, Any]] = None
     wait_for: Optional[str] = None           # e.g. "css:div.product" for JavaScript pages
+    country: Optional[str] = Field(default=None, pattern=r"^[A-Z]{2}$")     # ISO 3166
+    currency: Optional[str] = Field(default=None, pattern=r"^[A-Z]{3}$")    # when the page shows no currency
+    entity_type: Optional[str] = None        # which of the project's entity types; default: the first
 
 
 class CollectionSettings(BaseModel):
     """WHAT to retrieve (separate from analysis settings, as the architecture requires)."""
     topics: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
-    geography: Optional[str] = None
-    language: Optional[str] = None
-    time_range_days: Optional[int] = None
+    geography: Optional[str] = None          # free text from v1, shown but not used
+    language: Optional[str] = None           # v1: language of the project
+    countries: list[str] = Field(default_factory=list)     # ISO 3166; empty = all
+    languages: list[str] = Field(default_factory=list)     # ISO 639: keep only news in these; empty = all
+    news_must_match: bool = False            # keep only news that contains a keyword
+    timezone: str = "UTC"
+    date_range: DateRange = Field(default_factory=DateRange)
+    time_range_days: Optional[int] = None    # v1 name of date_range.last_days
     max_items_per_source: int = 200
+
+    @field_validator("countries")
+    @classmethod
+    def _countries(cls, v: list[str]) -> list[str]:
+        v = [c.strip().upper() for c in v]
+        if bad := [c for c in v if len(c) != 2 or not c.isalpha()]:
+            raise ValueError(f"not ISO 3166 country codes: {', '.join(bad)}")
+        return list(dict.fromkeys(v))
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, v: str) -> str:
+        from zoneinfo import ZoneInfo
+        try:
+            ZoneInfo(v)
+        except Exception:
+            raise ValueError(f"unknown timezone '{v}'") from None
+        return v
+
+    @model_validator(mode="after")
+    def _legacy_range(self) -> CollectionSettings:
+        if self.time_range_days and self.date_range == DateRange():
+            self.date_range = DateRange(last_days=self.time_range_days)
+        return self
 
 
 class AnalysisSettings(BaseModel):
     """WHAT to do with the collected data (user stays in control of analyses, R-16)."""
     modules: list[AnalysisType] = Field(default_factory=lambda: [AnalysisType.COMPETITOR_COMPARISON])
-    currency: str = "MAD"
+    currency: str = Field(default="MAD", pattern=r"^[A-Z]{3}$")   # prices are compared in this currency
+    near_cheapest_pct: float = Field(default=2.0, ge=0, le=100)   # "could win with a small cut"
+    max_rate_age_days: int = Field(default=10, ge=0, le=366)      # an older exchange rate is not used
 
 
 class ProjectConfig(BaseModel):
     """The JSON stored in PROJECT_CONFIG.settings. Immutable once an execution uses it."""
     objective: str = ""
+    template: Optional[str] = None
+    entity_types: list[EntityType] = Field(default_factory=lambda: [generic_entity_type()], min_length=1)
+    # Frozen when an execution starts, so that a past run can always be explained and repeated.
+    sources: Optional[list[SourceSpec]] = None
     collection: CollectionSettings = Field(default_factory=CollectionSettings)
     analysis: AnalysisSettings = Field(default_factory=AnalysisSettings)
+
+
+class FxRate(BaseModel):
+    """1 unit of `base` = `rate` units of `quote` on that day."""
+    day: date
+    base: str = Field(pattern=r"^[A-Z]{3}$")
+    quote: str = Field(pattern=r"^[A-Z]{3}$")
+    rate: float = Field(gt=0)
+    source: str = Field(min_length=1, max_length=120)
 
 
 # --------------------------------------------------------------------------- acquisition (M3)
@@ -69,6 +185,9 @@ class ExtractedRecord(BaseModel):
     competitor: Optional[str] = None
     record_type: RecordType = RecordType.PRODUCT_OFFER
     fields: dict[str, Any]
+    country: Optional[str] = None
+    currency: Optional[str] = None            # the source's default currency
+    entity_type: Optional[str] = None
     raw_storage_key: str                      # object-storage key of the page snapshot
     screenshot_key: Optional[str] = None
     content_hash: str = ""
@@ -100,6 +219,13 @@ class AcquisitionOutput(BaseModel):
 
 
 # --------------------------------------------------------------------------- processing (M4)
+class Metric(BaseModel):
+    """One measured value, exactly as published."""
+    value: float
+    unit: Optional[str] = None
+    currency: Optional[str] = None
+
+
 class ProcessedRecord(BaseModel):
     """Cleaned record (PROCESSED_RECORD), always linked to its raw record."""
     processed_id: UUID = Field(default_factory=uuid4)
@@ -108,7 +234,12 @@ class ProcessedRecord(BaseModel):
     source_id: UUID
     competitor: Optional[str] = None
     record_type: RecordType = RecordType.PRODUCT_OFFER
-    entity: Optional[str] = None              # canonical product / topic name
+    entity_type: Optional[str] = None
+    entity: Optional[str] = None              # canonical name
+    variant: Optional[str] = None             # e.g. "128 GB": only equal variants are compared
+    country: Optional[str] = None
+    observed_at: datetime = Field(default_factory=utcnow)   # publication date for news, else collection date
+    metrics: dict[str, Metric] = Field(default_factory=dict)
     price: Optional[float] = None
     currency: Optional[str] = None
     availability: Optional[str] = None        # in_stock | out_of_stock | on_order | on_request | unknown

@@ -4,6 +4,7 @@ create project -> add sources -> launch -> background tasks -> records with prov
 import pytest
 
 from app.seed import demo_sources
+from sentinelle_contracts import load_template
 
 
 @pytest.mark.browser
@@ -12,8 +13,7 @@ def test_end_to_end(client, login, demo_site):
     p = client.post("/api/projects", headers=h, json={
         "name": "Smartphones demo", "config": {
             "objective": "Compare smartphone prices",
-            "analysis": {"modules": ["competitor_comparison", "price_monitoring", "swot", "trend_detection"],
-                         "currency": "MAD"}}}).json()
+            **load_template("retail-smartphones-demo").config.model_dump(mode="json", exclude={"objective"})}}).json()
     for s in demo_sources(demo_site):
         assert client.post(f"/api/projects/{p['id']}/sources", json=s, headers=h).status_code == 201
 

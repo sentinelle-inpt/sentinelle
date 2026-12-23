@@ -1,0 +1,42 @@
+icon: cloud
+demo: true
+industry: Software
+name: {en: "SaaS pricing pages (demo)", fr: "Tarifs de logiciels SaaS (démo)", ar: "أسعار البرمجيات السحابية (تجريبي)"}
+description:
+  en: Compare the plans of three fictional software vendors that publish prices in euros, dollars and dirhams.
+  fr: Comparer les offres de trois éditeurs fictifs dont les prix sont en euros, en dollars et en dirhams.
+  ar: مقارنة باقات ثلاثة مزودين افتراضيين بأسعار باليورو والدولار والدرهم.
+config:
+  objective: Compare project-management software plans and find where our prices are higher than competitors
+  entity_types:
+    - key: plan
+      label: Plan
+      attributes:
+        - {key: name, label: Plan, fields: [plan_name, title], required: true}
+        - {key: price, label: Price per user, type: money, fields: [price_raw], metric: true}
+        - {key: billing_period, label: Billing, type: enum, vocabulary: billing_period}
+        - {key: storage, label: Storage, type: quantity, units: {GB: GB, Go: GB, TB: TB, To: TB}, metric: true}
+        - {key: max_users, label: Maximum users, type: number, metric: true}
+        - {key: sso, label: Single sign-on, type: boolean}
+      variant_on: [billing_period]
+      ignore_words: [plan, offre, formule]
+      match_threshold: 90
+  collection: {topics: [project management software], countries: [MA, FR, US], timezone: Africa/Casablanca}
+  analysis: {modules: [competitor_comparison, price_monitoring, swot], currency: MAD}
+sources:
+  - name: Tasklane pricing
+    competitor: Tasklane
+    country: FR
+    url: "{demo_site}/saas/tasklane.html"
+    extraction_schema: &plans
+      name: Pricing cards
+      baseSelector: article.plan
+      fields:
+        - {name: plan_name, selector: h2, type: text}
+        - {name: price_raw, selector: .price, type: text}
+        - {name: billing_period, selector: .period, type: text}
+        - {name: storage, selector: .storage, type: text}
+        - {name: max_users, selector: .users, type: text}
+        - {name: sso, selector: .sso, type: text}
+  - {name: Boardly pricing, competitor: Boardly, country: US, url: "{demo_site}/saas/boardly.html", extraction_schema: *plans}
+  - {name: Mahamma pricing, competitor: Mahamma, country: MA, url: "{demo_site}/saas/mahamma.html", extraction_schema: *plans}

@@ -9,24 +9,61 @@ from __future__ import annotations
 from collections import defaultdict
 from uuid import UUID
 
+from ..common.fx import FxTable
 from sentinelle_contracts import (AnalysisResult, AnalysisType, Evidence, Finding, ProcessedRecord,
                                   RecordType)
 
-METHOD_VERSION = "1.1"        # 1.1: never compares amounts in different currencies
+METHOD_VERSION = "2.0"        # 2.0: same variant only; amounts converted at the rate of the day they were seen
 
 
 def _ev(p: ProcessedRecord) -> Evidence:
     return Evidence(processed_id=p.processed_id, raw_record_id=p.raw_record_id, source_url=p.source_url)
 
 
-def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, config_version: int) -> AnalysisResult:
+def offer_labels(offers: list[ProcessedRecord]) -> dict[UUID, str]:
+    """Name shown for each offer. The variant is added only when the entity has several."""
+    variants: dict[str | None, set[str | None]] = defaultdict(set)
+    for p in offers:
+        variants[p.entity].add(p.variant)
+    return {p.processed_id: f"{p.entity} · {p.variant or 'variant not stated'}" if len(variants[p.entity]) > 1
+            else str(p.entity) for p in offers}
+
+
+def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, config_version: int,
+                        currency: str | None = None, fx: FxTable | None = None) -> AnalysisResult:
     offers = [p for p in records if p.record_type == RecordType.PRODUCT_OFFER and p.entity and p.competitor]
     competitors = sorted({p.competitor for p in offers})
+    labels = offer_labels(offers)
+    fx = fx or FxTable()
+    known = {p.currency for p in offers if p.currency}
+    target = currency if currency and known - {currency} else None      # nothing to convert: keep published prices
+    conversions: dict[UUID, dict] = {}
+    amounts: dict[UUID, float] = {}
+    for p in offers:
+        if p.price is None:
+            continue
+        amounts[p.processed_id] = p.price
+        if target and p.currency and p.currency != target:
+            c = fx.convert(p.price, p.currency, target, p.observed_at.date())
+            if c is None:
+                continue                                                 # stays in its own currency
+            amounts[p.processed_id] = round(c.amount, 2)
+            conversions[p.processed_id] = {
+                "competitor": p.competitor, "amount": p.price, "currency": p.currency, "to": target,
+                "rate": round(c.rate, 6), "rate_date": c.rate_date.isoformat(), "source": c.source}
+
+    def unit(p: ProcessedRecord) -> str | None:
+        return target if p.processed_id in conversions else p.currency
+
+    def price(p: ProcessedRecord) -> float | None:
+        return amounts.get(p.processed_id)
+
     by_entity: dict[str, dict[str, ProcessedRecord]] = defaultdict(dict)
     for p in offers:
-        cur = by_entity[p.entity].get(p.competitor)
-        if cur is None or (p.price is not None and (cur.price is None or p.price < cur.price)):
-            by_entity[p.entity][p.competitor] = p
+        rivals = by_entity[labels[p.processed_id]]
+        cur = rivals.get(p.competitor)
+        if cur is None or (price(p) is not None and (price(cur) is None or price(p) < price(cur))):
+            rivals[p.competitor] = p
 
     table, findings = [], []
     mixed: list[str] = []
@@ -35,24 +72,25 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
     compared = 0
     for entity in sorted(by_entity):
         row = {"entity": entity}
-        priced = {c: p for c, p in by_entity[entity].items() if p.price is not None}
+        priced = {c: p for c, p in by_entity[entity].items() if price(p) is not None}
         for c in competitors:
             p = by_entity[entity].get(c)
-            row[c] = p.price if p and p.price is not None else None
+            row[c] = price(p) if p else None
             row[f"{c}__availability"] = p.availability if p else None
         # An unknown currency is accepted next to ONE known currency; two known ones are never compared.
-        currencies = {p.currency for p in priced.values() if p.currency}
+        currencies = {unit(p) for p in priced.values() if unit(p)}
         row["currencies"] = sorted(currencies)
+        row["conversions"] = [conversions[p.processed_id] for p in priced.values() if p.processed_id in conversions]
         if len(currencies) > 1:
             mixed.append(entity)
         if len(priced) >= 2 and len(currencies) <= 1:
             compared += 1
-            lo_c = min(priced, key=lambda c: priced[c].price)
-            lo, hi = priced[lo_c].price, max(p.price for p in priced.values())
+            lo_c = min(priced, key=lambda c: price(priced[c]))
+            lo, hi = price(priced[lo_c]), max(price(p) for p in priced.values())
             row.update(cheapest=lo_c, min_price=lo, max_price=hi, gap_pct=round((hi - lo) / lo * 100, 1))
             cheapest_count[lo_c] += 1
             for c, p in priced.items():
-                index_sum[c].append(p.price / lo * 100)
+                index_sum[c].append(price(p) / lo * 100)
         else:
             row.update(cheapest=None, min_price=None, max_price=None, gap_pct=None)
         table.append(row)
@@ -75,7 +113,7 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
         widest = max((r for r in table if r.get("gap_pct") is not None), key=lambda r: r["gap_pct"])
         findings.append(Finding(
             title=f"Largest price gap: {widest['entity']} ({widest['gap_pct']}%)",
-            detail=f"From {widest['min_price']:.0f} to {widest['max_price']:.0f} across competitors.",
+            detail=f"From {widest['min_price']:g} to {widest['max_price']:g} across competitors.",
             confidence="medium",
             evidence=[_ev(p) for p in by_entity[widest["entity"]].values() if p.price is not None]))
 
@@ -86,7 +124,9 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
     ]
     if mixed:
         limitations.append(f"{len(mixed)} product(s) not compared because their prices are in different "
-                           f"currencies: {', '.join(mixed[:5])}.")
+                           f"currencies and no recent exchange rate is available: {', '.join(mixed[:5])}.")
+    limitations += sorted({f"Converted at 1 {c['currency']} = {c['rate']:g} {c['to']} ({c['rate_date']}, source: {c['source']})."
+                           for c in conversions.values()})
     unpriced = [p for p in offers if p.price is None]
     if unpriced:
         limitations.append(f"{len(unpriced)} offer(s) had no usable price and were left out of the comparison.")

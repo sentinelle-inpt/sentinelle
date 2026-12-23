@@ -11,9 +11,10 @@ Change a model only through a pull request approved by every part that uses it.
 """
 from .enums import (AnalysisType, ExecutionStatus, ProjectStatus, RecordType, ReportFormat,
                     SourceType, TaskStatus, TaskType)
-from .models import (AcquisitionOutput, AnalysisResult, AnalysisSettings, CollectionSettings,
-                     Evidence, ExtractedRecord, Finding, ProcessedRecord, ProcessingOutput,
-                     ProjectConfig, QualityReport, SourceSpec, TaskOutcome)
+from .models import (AcquisitionOutput, AnalysisResult, AnalysisSettings, AttributeSpec, CollectionSettings,
+                     DateRange, EntityType, Evidence, ExtractedRecord, Finding, FxRate, Metric, ProcessedRecord,
+                     ProcessingOutput, ProjectConfig, QualityReport, SourceSpec, TaskOutcome, generic_entity_type)
+from .templates import ProjectTemplate, TemplateSource, load_template, load_templates
 from .url_safety import UnsafeURLError, resolve_public, validate_url
 
 __all__ = [
@@ -21,5 +22,7 @@ __all__ = [
     "TaskStatus", "TaskType", "AcquisitionOutput", "AnalysisResult", "AnalysisSettings",
     "CollectionSettings", "Evidence", "ExtractedRecord", "Finding", "ProcessedRecord",
     "ProcessingOutput", "ProjectConfig", "QualityReport", "SourceSpec", "TaskOutcome",
+    "AttributeSpec", "DateRange", "EntityType", "FxRate", "Metric", "ProjectTemplate", "TemplateSource",
+    "generic_entity_type", "load_template", "load_templates",
     "UnsafeURLError", "resolve_public", "validate_url",
 ]

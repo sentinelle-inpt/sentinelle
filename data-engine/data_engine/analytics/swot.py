@@ -11,7 +11,7 @@ from uuid import UUID
 from sentinelle_contracts import (AnalysisResult, AnalysisType, Evidence, Finding, ProcessedRecord,
                                   RecordType)
 
-NEAR_CHEAPEST_PCT = 2.0      # "could win with a small cut" threshold
+from .competitor_comparison import offer_labels
 
 
 def _ev(p: ProcessedRecord) -> dict:
@@ -20,22 +20,23 @@ def _ev(p: ProcessedRecord) -> dict:
 
 def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, execution_id: UUID,
                config_version: int, price_changes: list[dict] | None = None,
-               mentions: dict[str, int] | None = None) -> AnalysisResult:
+               mentions: dict[str, int] | None = None, near_cheapest_pct: float = 2.0) -> AnalysisResult:
     offers = [p for p in records if p.record_type == RecordType.PRODUCT_OFFER and p.competitor and p.entity]
+    labels = offer_labels(offers)
     by_comp: dict[str, list[ProcessedRecord]] = defaultdict(list)
     for p in offers:
         by_comp[p.competitor].append(p)
     competitors = sorted(by_comp)
-    all_entities = {p.entity for p in offers}
+    all_entities = set(labels.values())
     rows = [r for r in comparison.table if r.get("gap_pct") is not None]
     profile = {p["competitor"]: p for p in comparison.secondary_table}
-    max_offers = max((len({p.entity for p in v}) for v in by_comp.values()), default=0)
+    max_offers = max((len({labels[p.processed_id] for p in v}) for v in by_comp.values()), default=0)
     mentions = mentions or {}
     top_mentioned = max(mentions, key=mentions.get) if mentions and max(mentions.values()) > 0 else None
 
     table, findings = [], []
     for c in competitors:
-        mine = {p.entity: p for p in by_comp[c]}
+        mine = {labels[p.processed_id]: p for p in by_comp[c]}
         s, w, o, t = [], [], [], []
 
         cheapest = [r["entity"] for r in rows if r.get("cheapest") == c]
@@ -68,9 +69,9 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
         if gaps:
             o.append({"text": f"Products sold by competitors but not listed here: {', '.join(gaps)}", "evidence": []})
         close = [r for r in rows if r.get("cheapest") != c and r.get(c) is not None and r.get("min_price")
-                 and (r[c] - r["min_price"]) / r["min_price"] * 100 <= NEAR_CHEAPEST_PCT]
+                 and (r[c] - r["min_price"]) / r["min_price"] * 100 <= near_cheapest_pct]
         if close:
-            o.append({"text": "Within 2% of the lowest price on " + ", ".join(
+            o.append({"text": f"Within {near_cheapest_pct:g}% of the lowest price on " + ", ".join(
                 f"{r['entity']} (−{r[c] - r['min_price']:.0f} to match)" for r in close),
                       "evidence": [_ev(mine[r["entity"]]) for r in close if r["entity"] in mine]})
 

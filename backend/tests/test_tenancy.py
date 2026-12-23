@@ -1,5 +1,6 @@
 """Two organisations, two isolation layers. A new tenant-owned table is covered automatically."""
 import uuid
+from datetime import date
 
 import pytest
 from sqlalchemy import create_engine, func, inspect, select, text
@@ -36,7 +37,7 @@ def world(request, tmp_path_factory):
 
 
 def _populate(make, n):
-    org, u, w, p, c, s, e, col, d, r, a = (uuid.uuid4() for _ in range(11))
+    org, u, w, p, c, s, e, col, d, r, a, ent, pid = (uuid.uuid4() for _ in range(13))
     with make() as db:
         set_tenant(db, org, u)
         for batch in (
@@ -48,9 +49,13 @@ def _populate(make, n):
             [m.Task(execution_id=e, task_type="x"), m.Collection(id=col, execution_id=e, status="x")],
             [m.DataRecord(id=d, collection_id=col, execution_id=e, source_url="u", record_type="x", fields={},
                           raw_storage_key="k", content_hash="h")],
-            [m.ProcessedRecord(execution_id=e, raw_record_id=d, record_type="x"),
+            [m.ProcessedRecord(id=pid, execution_id=e, raw_record_id=d, record_type="x"),
              m.AnalysisResult(id=a, execution_id=e, config_id=c, config_version=1, analysis_type="x", payload={}),
-             m.Report(id=r, execution_id=e, format="x", storage_key="k")],
+             m.Report(id=r, execution_id=e, format="x", storage_key="k"),
+             m.Entity(id=ent, project_id=p, entity_type="x", name=n),
+             m.FxRate(day=date(2026, 12, 21), base="EUR", quote="MAD", rate=10.8, source="x")],
+            [m.Observation(project_id=p, execution_id=e, processed_id=pid, entity_id=ent, metric="price", value=1,
+                           observed_at=m.now())],
         ):
             db.add_all(batch)
             db.flush()

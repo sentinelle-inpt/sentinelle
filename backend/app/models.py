@@ -7,10 +7,10 @@ ORGANISATION - WORKSPACE - WORKSPACE_MEMBER - PROJECT - PROJECT_CONFIG / DATA_SO
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import (JSON, Column, DateTime, Float, ForeignKey, Integer, String, Table, Text,
+from sqlalchemy import (JSON, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Table, Text,
                         UniqueConstraint, Uuid)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -108,6 +108,9 @@ class DataSource(TenantOwned, Base):
     competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     extraction_schema: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     wait_for: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    country: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    entity_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     project: Mapped[Project] = relationship(back_populates="sources")
@@ -178,7 +181,12 @@ class ProcessedRecord(TenantOwned, Base):
     source_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, nullable=True)
     competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     record_type: Mapped[str] = mapped_column(String(30))
+    entity_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     entity: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    variant: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    country: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    observed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    metrics: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     currency: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     availability: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
@@ -187,6 +195,49 @@ class ProcessedRecord(TenantOwned, Base):
     keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
     attributes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     source_url: Mapped[str] = mapped_column(String(1000), default="")
+
+
+class Entity(TenantOwned, Base):
+    """Something a project follows over time, under one stable name."""
+    __tablename__ = "entities"
+    __table_args__ = (UniqueConstraint("project_id", "entity_type", "name"),)
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    entity_type: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(300))
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Observation(TenantOwned, Base):
+    """One measured value: the common ground of charts, alerts and analyses, whatever the market."""
+    __tablename__ = "observations"
+    __table_args__ = (Index("ix_observations_lookup", "project_id", "metric", "observed_at"),)
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    processed_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("processed_records.id", ondelete="CASCADE"), index=True)
+    entity_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
+    variant: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    country: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    metric: Mapped[str] = mapped_column(String(40))
+    value: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    text_value: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    unit: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FxRate(TenantOwned, Base):
+    """1 unit of base = rate units of quote. Imported or downloaded by each organisation."""
+    __tablename__ = "fx_rates"
+    __table_args__ = (UniqueConstraint("organisation_id", "day", "base", "quote"),)
+    id: Mapped[uuid.UUID] = pk()
+    day: Mapped[date] = mapped_column(Date)
+    base: Mapped[str] = mapped_column(String(3))
+    quote: Mapped[str] = mapped_column(String(3))
+    rate: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(120))
 
 
 report_results = Table(

@@ -11,6 +11,9 @@ ignore = ["E501", "B008", "UP007", "UP017", "UP042", "UP045", "UP046"]     # B00
 "**/tests/**" = ["S", "B", "E402"]
 "backend/alembic/**" = ["S608"]                    # table names are constants of the migration
 
+[tool.pytest.ini_options]
+markers = ["browser: needs a headless browser (Playwright/Chromium)"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

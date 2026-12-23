@@ -7,7 +7,10 @@ name = "sentinelle-contracts"
 version = "1.0.0"
 description = "Shared data contracts (Pydantic v2) between backend and data-engine. Owner: M1. Changes need a PR approved by the owners of the parts that use the changed model."
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.7"]
+dependencies = ["pydantic>=2.7", "pyyaml>=6"]
 
 [tool.setuptools]
-packages = ["sentinelle_contracts"]
+packages = ["sentinelle_contracts", "sentinelle_contracts.templates"]
+
+[tool.setuptools.package-data]
+"sentinelle_contracts.templates" = ["*.yaml"]

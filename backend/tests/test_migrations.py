@@ -52,10 +52,16 @@ def test_v1_database_is_upgraded_without_losing_rows(url):
             [f"('{v[9]}','{v[6]}','{v[8]}',1,'completed','done','[]',{now})"],
         "tasks (id,execution_id,source_name,task_type,status,records,notes)":
             [f"('{v[10]}','{v[9]}','s','acquisition','succeeded',1,'[]')"],
+        "collections (id,execution_id,status)": [f"('{v[11]}','{v[9]}','succeeded')"],
+        "data_records (id,collection_id,execution_id,source_url,competitor,record_type,fields,raw_storage_key,content_hash,collected_at)":
+            [f"('{v[12]}','{v[11]}','{v[9]}','u','Shop','product_offer','{{}}','k','h',{now})"],
+        "processed_records (id,execution_id,raw_record_id,competitor,record_type,entity,price,currency,availability,"
+        "clean_text,keywords,attributes,source_url)":
+            [f"('{v[13]}','{v[9]}','{v[12]}','Shop','product_offer','Galaxy S26',8999,'MAD','in_stock','','[]','{{\"storage\": \"128 GB\"}}','u')"],
     }
     with engine.begin() as c:
         for table, values in rows.items():
-            c.execute(text(f"INSERT INTO {table} VALUES {', '.join(values)}"))
+            c.exec_driver_sql(f"INSERT INTO {table} VALUES {', '.join(values)}")
         c.execute(text("DROP TABLE alembic_version"))          # v1 never had Alembic
     engine.dispose()
 
@@ -70,4 +76,7 @@ def test_v1_database_is_upgraded_without_losing_rows(url):
         assert org == {"PA": ids[2].hex, "PB": ids[3].hex}     # one organisation per v1 workspace
         assert str(c.execute(text("SELECT organisation_id FROM tasks")).scalar()).replace("-", "") == ids[2].hex
         assert c.execute(text("SELECT count(*) FROM memberships")).scalar() == 2
+        seen = c.execute(text("SELECT e.name, o.metric, o.value, o.variant FROM observations o "
+                              "JOIN entities e ON e.id = o.entity_id ORDER BY o.metric")).all()
+        assert [tuple(r) for r in seen] == [("Galaxy S26", "availability", 1.0, "128 GB"), ("Galaxy S26", "price", 8999.0, "128 GB")]
     engine.dispose()

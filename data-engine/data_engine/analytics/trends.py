@@ -22,13 +22,13 @@ def _news(records: list[ProcessedRecord] | None) -> list[ProcessedRecord]:
     return [p for p in records or [] if p.record_type == RecordType.NEWS_ARTICLE]
 
 
-def _mentions(articles: list[ProcessedRecord], names: list[str]) -> dict[str, list[ProcessedRecord]]:
+def _mentions(articles: list[ProcessedRecord], names: list[str], ignore: frozenset[str] = frozenset()) -> dict[str, list[ProcessedRecord]]:
     out: dict[str, list[ProcessedRecord]] = {n: [] for n in names}
     for a in articles:
         text = a.clean_text.lower()
         for n in names:
-            short = re.sub(r"^(samsung|apple|xiaomi|google)\s+", "", n.lower())     # "Galaxy S26" also counts
-            if n.lower() in text or short in text:
+            short = " ".join(w for w in n.lower().split() if w not in ignore)     # the name without its brand also counts
+            if any(x and re.search(rf"(?<!\w){re.escape(x)}(?!\w)", text) for x in (n.lower(), short)):
                 out[n].append(a)
     return out
 
@@ -52,7 +52,8 @@ def _trend(cur: int, prev: int | None) -> str:
 
 
 def detect_trends(records: list[ProcessedRecord], previous: list[ProcessedRecord] | None, *,
-                  execution_id: UUID, config_version: int) -> AnalysisResult:
+                  execution_id: UUID, config_version: int, ignore_words: list[str] | None = None) -> AnalysisResult:
+    ignore = frozenset(w.lower() for w in ignore_words or [])
     articles = _news(records)
     prev_articles = _news(previous) if previous else None
     competitors = sorted({p.competitor for p in records if p.competitor and p.record_type == RecordType.PRODUCT_OFFER})
@@ -64,9 +65,9 @@ def detect_trends(records: list[ProcessedRecord], previous: list[ProcessedRecord
                               summary="No news articles in this execution: add an RSS source to detect trends.",
                               limitations=["Trend detection needs at least one news feed among the sources."])
 
-    comp_now, prod_now = _mentions(articles, competitors), _mentions(articles, products)
+    comp_now, prod_now = _mentions(articles, competitors), _mentions(articles, products, ignore)
     comp_prev = _mentions(prev_articles, competitors) if prev_articles is not None else None
-    prod_prev = _mentions(prev_articles, products) if prev_articles is not None else None
+    prod_prev = _mentions(prev_articles, products, ignore) if prev_articles is not None else None
     name_words = {w for n in competitors + products for w in re.findall(r"[a-z0-9]+", n.lower())}
     kw_now = _keywords(articles, name_words)
     kw_prev = _keywords(prev_articles, name_words) if prev_articles is not None else None

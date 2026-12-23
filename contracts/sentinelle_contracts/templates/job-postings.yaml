@@ -1,0 +1,21 @@
+icon: briefcase
+industry: Human resources
+name: {en: Job postings, fr: Offres d'emploi, ar: عروض العمل}
+description:
+  en: See where competitors hire, for which jobs and on which terms.
+  fr: Voir où les concurrents recrutent, sur quels métiers et à quelles conditions.
+  ar: معرفة أماكن توظيف المنافسين والمهن والشروط.
+config:
+  entity_types:
+    - key: vacancy
+      label: Vacancy
+      attributes:
+        - {key: title, label: Job title, fields: [job_title, name], required: true}
+        - {key: location, label: Location}
+        - {key: contract, label: Contract, type: enum, vocabulary: contract}
+        - {key: salary, label: Salary, type: money, metric: true}
+        - {key: posted_on, label: Posted on, type: date}
+        - {key: description, label: Description, type: text, fields: [summary]}
+      name_from: title
+      variant_on: [location]
+  analysis: {modules: [competitor_comparison], currency: EUR}
