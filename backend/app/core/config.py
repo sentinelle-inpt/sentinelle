@@ -1,25 +1,58 @@
-"""Settings, read from environment variables (see .env.example at the repository root)."""
+"""Typed settings, read from environment variables (documented in .env.example)."""
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass, field
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+WEAK_SECRETS = ("change-me", "dev-only", "local-dev", "replace-with", "test-secret")
 
 
-def _bool(name: str, default: bool = False) -> bool:
-    return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(frozen=True, extra="ignore", populate_by_name=True,
+                                      hide_input_in_errors=True)       # an error message must never print a secret
 
-
-@dataclass(frozen=True)
-class Settings:
-    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./sentinelle.db"))
-    jwt_secret: str = field(default_factory=lambda: os.getenv("JWT_SECRET", "change-me-in-.env"))
-    jwt_minutes: int = field(default_factory=lambda: int(os.getenv("JWT_EXPIRE_MINUTES", "720")))
-    broker_url: str = field(default_factory=lambda: os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0"))
+    app_env: Literal["development", "test", "production"] = "development"
+    database_url: str = "sqlite:///./sentinelle.db"
+    jwt_secret: str = Field("dev-only-secret-change-me-0123456789abcdef", min_length=32, repr=False)
+    jwt_minutes: int = Field(720, alias="JWT_EXPIRE_MINUTES", gt=0)
+    broker_url: str = Field("redis://localhost:6379/0", alias="CELERY_BROKER_URL", repr=False)
     # Eager mode = no Redis/worker needed: the pipeline runs in a background thread of the API.
-    celery_eager: bool = field(default_factory=lambda: _bool("CELERY_TASK_ALWAYS_EAGER", False))
-    cors_origins: list[str] = field(default_factory=lambda: os.getenv(
-        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","))
-    demo_site_url: str = field(default_factory=lambda: os.getenv("DEMO_SITE_URL", "http://demo-sites"))
+    celery_eager: bool = Field(False, alias="CELERY_TASK_ALWAYS_EAGER")
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://127.0.0.1:5173",
+                                                    "http://localhost:5183"]
+    demo_site_url: str = "http://demo-sites"
+    ssrf_allow_hosts: str = ""
+    allow_registration: bool = True
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split(cls, v: object) -> object:
+        return [x.strip() for x in v.split(",") if x.strip()] if isinstance(v, str) else v
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+    @model_validator(mode="after")
+    def _production_is_safe(self) -> Settings:
+        if self.app_env != "production":
+            return self
+        problems = []
+        if any(w in self.jwt_secret for w in WEAK_SECRETS):
+            problems.append("JWT_SECRET is a default or example value")
+        if self.is_sqlite:
+            problems.append("DATABASE_URL must be PostgreSQL")
+        if self.celery_eager:
+            problems.append("CELERY_TASK_ALWAYS_EAGER is for development only")
+        if self.ssrf_allow_hosts.strip():
+            problems.append("SSRF_ALLOW_HOSTS must be empty")
+        if "*" in self.cors_origins:
+            problems.append("CORS_ORIGINS must list exact origins")
+        if problems:
+            raise ValueError("unsafe production settings: " + "; ".join(problems))
+        return self
 
 
 settings = Settings()

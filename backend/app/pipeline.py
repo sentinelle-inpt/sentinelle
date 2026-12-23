@@ -8,11 +8,14 @@ The stages themselves (M3, M4, M5, M6) never touch the database.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from uuid import UUID
 
 from celery import chain
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from data_engine.acquisition import run_acquisition
 from data_engine.analytics import run_analyses
@@ -24,6 +27,7 @@ from sentinelle_contracts import (AnalysisResult as AnalysisResultModel, Extract
                                   QualityReport, SourceSpec, SourceType, TaskOutcome, TaskStatus)
 
 from .core.db import SessionLocal
+from .core.tenancy import set_tenant
 from .models import (AnalysisResult, Collection, DataRecord, DataSource, Execution, ProcessedRecord,
                      Project, ProjectConfig, Report, Task)
 from .worker import celery_app
@@ -33,6 +37,14 @@ log = logging.getLogger("sentinelle.pipeline")
 
 def _now():
     return datetime.now(timezone.utc)
+
+
+@contextmanager
+def tenant_session(organisation_id: str) -> Iterator[Session]:
+    """Workers have no logged-in user: the organisation travels with the task."""
+    with SessionLocal() as db:
+        set_tenant(db, UUID(organisation_id))
+        yield db
 
 
 class Cancelled(Exception):
@@ -49,8 +61,8 @@ def _stage(db, ex: Execution, stage: str, message: str) -> None:
     db.commit()
 
 
-def _fail(execution_id: UUID, err: Exception) -> None:
-    with SessionLocal() as db:
+def _fail(execution_id: UUID, organisation_id: str, err: Exception) -> None:
+    with tenant_session(organisation_id) as db:
         ex = db.get(Execution, execution_id)
         if ex and ex.status != "cancelled":
             ex.status, ex.error, ex.finished_at = "failed", f"{type(err).__name__}: {err}"[:2000], _now()
@@ -69,10 +81,10 @@ def _to_processed_model(p: ProcessedRecord) -> ProcessedModel:
 
 # --------------------------------------------------------------------------- stage 1: acquisition (M3)
 @celery_app.task(name="pipeline.acquire")
-def acquire(execution_id: str) -> str:
+def acquire(execution_id: str, organisation_id: str) -> str:
     eid = UUID(execution_id)
     try:
-        with SessionLocal() as db:
+        with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "acquisition", "acquisition started")
             cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
@@ -106,16 +118,16 @@ def acquire(execution_id: str) -> str:
     except Cancelled:
         raise
     except Exception as e:
-        _fail(eid, e)
+        _fail(eid, organisation_id, e)
         raise
 
 
 # --------------------------------------------------------------------------- stage 2: processing (M4)
 @celery_app.task(name="pipeline.process")
-def process(execution_id: str) -> str:
+def process(execution_id: str, organisation_id: str) -> str:
     eid = UUID(execution_id)
     try:
-        with SessionLocal() as db:
+        with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "processing", "processing started")
             cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
@@ -143,16 +155,16 @@ def process(execution_id: str) -> str:
     except Cancelled:
         raise
     except Exception as e:
-        _fail(eid, e)
+        _fail(eid, organisation_id, e)
         raise
 
 
 # --------------------------------------------------------------------------- stage 3: analysis (M5)
 @celery_app.task(name="pipeline.analyse")
-def analyse(execution_id: str) -> str:
+def analyse(execution_id: str, organisation_id: str) -> str:
     eid = UUID(execution_id)
     try:
-        with SessionLocal() as db:
+        with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "analysis", "analysis started")
             cfg = ConfigSettings(**db.get(ProjectConfig, ex.config_id).settings)
@@ -179,16 +191,16 @@ def analyse(execution_id: str) -> str:
     except Cancelled:
         raise
     except Exception as e:
-        _fail(eid, e)
+        _fail(eid, organisation_id, e)
         raise
 
 
 # --------------------------------------------------------------------------- stage 4: reporting (M6)
 @celery_app.task(name="pipeline.report")
-def report(execution_id: str) -> str:
+def report(execution_id: str, organisation_id: str) -> str:
     eid = UUID(execution_id)
     try:
-        with SessionLocal() as db:
+        with tenant_session(organisation_id) as db:
             ex = db.get(Execution, eid)
             _stage(db, ex, "reporting", "reporting started")
             project = db.get(Project, ex.project_id)
@@ -219,7 +231,7 @@ def report(execution_id: str) -> str:
     except Cancelled:
         raise
     except Exception as e:
-        _fail(eid, e)
+        _fail(eid, organisation_id, e)
         raise
 
 
@@ -231,10 +243,11 @@ def _final_status(acq_tasks: list[Task]) -> str:
     return "partially_completed" if ok else "failed"
 
 
-def start_execution(execution_id: UUID) -> None:
+def start_execution(execution_id: UUID, organisation_id: UUID) -> None:
     """Queue the 4 stages as one Celery chain (or run them in order in eager mode)."""
-    workflow = chain(acquire.si(str(execution_id)), process.si(str(execution_id)),
-                     analyse.si(str(execution_id)), report.si(str(execution_id)))
+    args = (str(execution_id), str(organisation_id))
+    workflow = chain(acquire.si(*args), process.si(*args),
+                     analyse.si(*args), report.si(*args))
     try:
         workflow.apply_async()
     except Cancelled:

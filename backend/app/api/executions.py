@@ -32,9 +32,9 @@ def launch(background: BackgroundTasks, project: Project = Depends(get_project),
     db.commit()
     from ..pipeline import start_execution                     # imported late: keeps Celery optional for tests
     if settings.celery_eager:
-        background.add_task(start_execution, ex.id)            # no Redis: run after the response is sent
+        background.add_task(start_execution, ex.id, ex.organisation_id)            # no Redis: run after the response is sent
     else:
-        start_execution(ex.id)                                 # enqueues the Celery chain and returns at once
+        start_execution(ex.id, ex.organisation_id)                                 # enqueues the Celery chain and returns at once
     return ex
 
 

@@ -6,16 +6,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import auth, executions, projects
 from .core.config import settings
-from .core.db import init_db
+from .core.db import check_database
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
+    check_database()
     yield
 
 
-app = FastAPI(title="Sentinelle API", version="1.0.0", lifespan=lifespan,
+app = FastAPI(title="Sentinelle API", version="2.0.0a0", lifespan=lifespan,
               description="Competitive Intelligence platform — projects, executions, results.")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])

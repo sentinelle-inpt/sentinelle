@@ -1,6 +1,7 @@
 """SQLAlchemy models = the Data Architecture ERD (owner: M1).
 
-USER - WORKSPACE_MEMBER - WORKSPACE - PROJECT - PROJECT_CONFIG / DATA_SOURCE - EXECUTION - TASK
+ORGANISATION - MEMBERSHIP - USER
+ORGANISATION - WORKSPACE - WORKSPACE_MEMBER - PROJECT - PROJECT_CONFIG / DATA_SOURCE - EXECUTION - TASK
 - COLLECTION - DATA_RECORD - PROCESSED_RECORD - ANALYSIS_RESULT - REPORT
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ from sqlalchemy import (JSON, Column, DateTime, Float, ForeignKey, Integer, Stri
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .core.db import Base
+from .core.tenancy import TenantOwned
 
 
 def now() -> datetime:
@@ -33,14 +35,34 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
-class Workspace(Base):
+class Organisation(Base):
+    """A tenant. Every TenantOwned row belongs to exactly one."""
+    __tablename__ = "organisations"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(160))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Membership(Base):
+    """Which users belong to which organisation. Read before the organisation is known, so it is not
+    TenantOwned; its own row-level security policy also lets users see their own memberships."""
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("user_id", "organisation_id"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    organisation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organisations.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="owner")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Workspace(TenantOwned, Base):
     __tablename__ = "workspaces"
     id: Mapped[uuid.UUID] = pk()
     name: Mapped[str] = mapped_column(String(120))
     type: Mapped[str] = mapped_column(String(20), default="individual")
 
 
-class WorkspaceMember(Base):
+class WorkspaceMember(TenantOwned, Base):
     __tablename__ = "workspace_members"
     __table_args__ = (UniqueConstraint("user_id", "workspace_id"),)
     id: Mapped[uuid.UUID] = pk()
@@ -49,7 +71,7 @@ class WorkspaceMember(Base):
     role: Mapped[str] = mapped_column(String(20), default="owner")
 
 
-class Project(Base):
+class Project(TenantOwned, Base):
     __tablename__ = "projects"
     id: Mapped[uuid.UUID] = pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
@@ -64,7 +86,7 @@ class Project(Base):
     sources: Mapped[list["DataSource"]] = relationship(back_populates="project", cascade="all, delete-orphan")
 
 
-class ProjectConfig(Base):
+class ProjectConfig(TenantOwned, Base):
     """Immutable once created: editing the configuration creates a new version (R-07)."""
     __tablename__ = "project_configs"
     __table_args__ = (UniqueConstraint("project_id", "version"),)
@@ -76,7 +98,7 @@ class ProjectConfig(Base):
     project: Mapped[Project] = relationship(back_populates="configs")
 
 
-class DataSource(Base):
+class DataSource(TenantOwned, Base):
     __tablename__ = "data_sources"
     id: Mapped[uuid.UUID] = pk()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -91,7 +113,7 @@ class DataSource(Base):
     project: Mapped[Project] = relationship(back_populates="sources")
 
 
-class Execution(Base):
+class Execution(TenantOwned, Base):
     __tablename__ = "executions"
     id: Mapped[uuid.UUID] = pk()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -108,7 +130,7 @@ class Execution(Base):
     tasks: Mapped[list["Task"]] = relationship(cascade="all, delete-orphan", order_by="Task.started_at")
 
 
-class Task(Base):
+class Task(TenantOwned, Base):
     __tablename__ = "tasks"
     id: Mapped[uuid.UUID] = pk()
     execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
@@ -124,7 +146,7 @@ class Task(Base):
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class Collection(Base):
+class Collection(TenantOwned, Base):
     __tablename__ = "collections"
     id: Mapped[uuid.UUID] = pk()
     execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
@@ -132,7 +154,7 @@ class Collection(Base):
     status: Mapped[str] = mapped_column(String(20))
 
 
-class DataRecord(Base):
+class DataRecord(TenantOwned, Base):
     __tablename__ = "data_records"
     id: Mapped[uuid.UUID] = pk()
     collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"))
@@ -148,7 +170,7 @@ class DataRecord(Base):
     collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
-class ProcessedRecord(Base):
+class ProcessedRecord(TenantOwned, Base):
     __tablename__ = "processed_records"
     id: Mapped[uuid.UUID] = pk()
     execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
@@ -174,7 +196,7 @@ report_results = Table(
 )
 
 
-class AnalysisResult(Base):
+class AnalysisResult(TenantOwned, Base):
     __tablename__ = "analysis_results"
     id: Mapped[uuid.UUID] = pk()
     execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
@@ -185,7 +207,7 @@ class AnalysisResult(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
-class Report(Base):
+class Report(TenantOwned, Base):
     __tablename__ = "reports"
     id: Mapped[uuid.UUID] = pk()
     execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)

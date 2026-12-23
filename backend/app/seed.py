@@ -8,17 +8,20 @@ Login: demo@sentinelle.ma / Demo2026!
 from __future__ import annotations
 
 import argparse
+from uuid import uuid4
 
 from sqlalchemy import select
 
 from sentinelle_contracts import AnalysisSettings, AnalysisType, CollectionSettings
 from sentinelle_contracts import ProjectConfig as ConfigSettings
 
+from .api.auth import create_account
 from .api.projects import save_config
 from .core.config import settings
-from .core.db import SessionLocal, init_db
+from .core.db import SessionLocal, check_database
 from .core.security import hash_password
-from .models import DataSource, Project, User, Workspace, WorkspaceMember
+from .core.tenancy import set_tenant
+from .models import DataSource, Membership, Project, User, WorkspaceMember
 
 EMAIL, PASSWORD = "demo@sentinelle.ma", "Demo2026!"
 
@@ -56,16 +59,15 @@ def demo_sources(site: str) -> list[dict]:
 
 
 def seed(site: str) -> None:
-    init_db()
+    check_database()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == EMAIL))
         if user is None:
-            user = User(email=EMAIL, full_name="Demo Analyst", password_hash=hash_password(PASSWORD))
-            ws = Workspace(name="Demo workspace")
-            db.add_all([user, ws])
-            db.flush()
-            db.add(WorkspaceMember(user_id=user.id, workspace_id=ws.id, role="owner"))
-            db.flush()
+            user = User(id=uuid4(), email=EMAIL, full_name="Demo Analyst", password_hash=hash_password(PASSWORD))
+            create_account(db, user, org_name="Demo organisation")
+        else:
+            set_tenant(db, None, user.id)
+            set_tenant(db, db.scalar(select(Membership.organisation_id).where(Membership.user_id == user.id)), user.id)
         ws_id = db.scalar(select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id))
         name = "Smartphones Morocco – competitor watch (demo)"
         project = db.scalar(select(Project).where(Project.workspace_id == ws_id, Project.name == name))
