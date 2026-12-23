@@ -1,0 +1,9 @@
+-e ./contracts
+-e ./data-engine[test]
+-e ./backend[test]
+ruff>=0.17
+mypy>=1.13
+import-linter>=2.1
+pytest-cov>=5
+pip-audit>=2.7
+mkdocs-material>=9.5

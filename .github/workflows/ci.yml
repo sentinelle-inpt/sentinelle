@@ -1,43 +1,74 @@
-# Runs on every pull request: a PR cannot be merged into main if this fails.
-# Each step is skipped while its folder does not exist yet, so the parts can be pushed one by one.
 name: CI
 on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   python:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ci" --health-interval 5s --health-retries 10
+    env:
+      TEST_PG_ADMIN_URL: postgresql+psycopg://ci:ci@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: Install the parts that exist
-        run: |
-          pip install ruff pytest httpx
-          pip install -e contracts
-          if [ -f data-engine/pyproject.toml ]; then pip install -e "data-engine[test]" && playwright install --with-deps chromium; fi
-          if [ -f backend/pyproject.toml ]; then pip install -e "backend[test]"; fi
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-dev.txt && playwright install --with-deps chromium
       - name: Lint
-        run: ruff check . --select E,F,W --ignore E501
-      - name: Contracts tests (M1)
-        run: pytest -q contracts/tests
-      - name: Data-engine tests (M3, M4, M5, M6)
-        if: hashFiles('data-engine/tests/test_*.py') != ''
-        run: pytest -q data-engine/tests
-      - name: Backend + end-to-end tests (M1, M6)
-        if: hashFiles('backend/tests/test_*.py') != ''
-        run: cd backend && pytest -q tests
+        run: ruff check .
+      - name: Types (strict on v2 modules)
+        run: mypy
+      - name: Module boundaries
+        run: lint-imports
+      - name: Contracts and data-engine tests
+        run: pytest -q contracts/tests data-engine/tests --import-mode=importlib --cov=sentinelle_contracts --cov=data_engine --cov-fail-under=75
+      - name: Backend tests (PostgreSQL included)
+        working-directory: backend
+        run: pytest -q tests --cov=app --cov-fail-under=80
+      - name: Known vulnerabilities
+        # CVE-2026-137940: Pillow's ImageMath, which nothing here uses. No fixed version on 2026-12-23: remove when there is one.
+        run: pip install --upgrade pip && pip-audit --skip-editable --ignore-vuln CVE-2026-137940
+      - name: Documentation
+        run: mkdocs build --strict
 
   frontend:
     runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        if: hashFiles('frontend/package-lock.json') != ''
-        with: { node-version: 22 }
-      - name: Type-check and build (M2)
-        if: hashFiles('frontend/package-lock.json') != ''
-        working-directory: frontend
-        run: npm ci && npm run build
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  stack:
+    # The real thing: containers, migrations, demo data, browser tests, image scan.
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: docker compose up -d --build --wait --wait-timeout 300 backend worker frontend demo-sites
+      - run: docker compose exec -T backend python -m app.seed --run
+      - working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e
+      - if: failure()
+        run: docker compose logs --tail 200
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: sentinelle-v2-python, severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
