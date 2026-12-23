@@ -106,6 +106,22 @@ class SourceSpec(BaseModel):
     entity_type: Optional[str] = None        # which of the project's entity types; default: the first
 
 
+def country_codes(v: list[str]) -> list[str]:
+    v = [c.strip().upper() for c in v]
+    if bad := [c for c in v if len(c) != 2 or not (c.isascii() and c.isalpha())]:
+        raise ValueError(f"not ISO 3166 country codes: {', '.join(bad)}")
+    return list(dict.fromkeys(v))
+
+
+def known_timezone(v: str) -> str:
+    from zoneinfo import ZoneInfo
+    try:
+        ZoneInfo(v)
+    except Exception:
+        raise ValueError(f"unknown timezone '{v}'") from None
+    return v
+
+
 class CollectionSettings(BaseModel):
     """WHAT to retrieve (separate from analysis settings, as the architecture requires)."""
     topics: list[str] = Field(default_factory=list)
@@ -123,20 +139,12 @@ class CollectionSettings(BaseModel):
     @field_validator("countries")
     @classmethod
     def _countries(cls, v: list[str]) -> list[str]:
-        v = [c.strip().upper() for c in v]
-        if bad := [c for c in v if len(c) != 2 or not c.isalpha()]:
-            raise ValueError(f"not ISO 3166 country codes: {', '.join(bad)}")
-        return list(dict.fromkeys(v))
+        return country_codes(v)
 
     @field_validator("timezone")
     @classmethod
     def _timezone(cls, v: str) -> str:
-        from zoneinfo import ZoneInfo
-        try:
-            ZoneInfo(v)
-        except Exception:
-            raise ValueError(f"unknown timezone '{v}'") from None
-        return v
+        return known_timezone(v)
 
     @model_validator(mode="after")
     def _legacy_range(self) -> CollectionSettings:
@@ -153,6 +161,44 @@ class AnalysisSettings(BaseModel):
     max_rate_age_days: int = Field(default=10, ge=0, le=366)      # an older exchange rate is not used
 
 
+class Competitor(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    website: Optional[str] = Field(default=None, max_length=500)
+
+
+class NewsQuery(BaseModel):
+    query: str = Field(min_length=2, max_length=200)
+    language: Optional[str] = Field(default=None, pattern=r"^[a-z]{2}$")
+    country: Optional[str] = Field(default=None, pattern=r"^[A-Z]{2}$")
+
+
+Aggregation = Literal["avg", "min", "max", "median", "count", "latest"]
+Dimension = Literal["competitor", "entity", "variant", "country", "day", "week", "month"]
+
+
+class Kpi(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    metric: str = Field(pattern=KEY)
+    aggregation: Aggregation = "avg"
+
+
+class ChartSpec(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    chart: Literal["line", "bar", "heatmap", "table"] = "bar"
+    metric: str = Field(pattern=KEY)
+    aggregation: Aggregation = "avg"
+    by: list[Dimension] = Field(default_factory=lambda: ["competitor"], min_length=1, max_length=2)  # type: ignore[arg-type]
+
+
+class ScheduleSpec(BaseModel):
+    """When to collect again, in the project's timezone."""
+    frequency: Literal["hourly", "daily", "weekly", "monthly"] = "daily"
+    hour: int = Field(default=6, ge=0, le=23)
+    minute: int = Field(default=0, ge=0, le=59)
+    weekday: int = Field(default=0, ge=0, le=6)              # weekly: 0 = Monday
+    day: int = Field(default=1, ge=1, le=28)                 # monthly
+
+
 class ProjectConfig(BaseModel):
     """The JSON stored in PROJECT_CONFIG.settings. Immutable once an execution uses it."""
     objective: str = ""
@@ -162,6 +208,11 @@ class ProjectConfig(BaseModel):
     sources: Optional[list[SourceSpec]] = None
     collection: CollectionSettings = Field(default_factory=CollectionSettings)
     analysis: AnalysisSettings = Field(default_factory=AnalysisSettings)
+    competitors: list[Competitor] = Field(default_factory=list)
+    news_queries: list[NewsQuery] = Field(default_factory=list)
+    kpis: list[Kpi] = Field(default_factory=list)
+    charts: list[ChartSpec] = Field(default_factory=list)
+    schedule: Optional[ScheduleSpec] = None
 
 
 class FxRate(BaseModel):

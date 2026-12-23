@@ -1,0 +1,21 @@
+# Objectives used to score a model as Planner. Each lists only what any good plan must contain.
+#   countries: must be in the scope · named: competitors the user named · price: a price must be measured
+#   currency: expected comparison currency · past: asks for history, so the plan must warn about it
+- {id: fr-laptops, language: fr, countries: [MA, FR], price: true, past: true,
+   objective: "Suivre les prix des ordinateurs portables au Maroc et en France sur les 6 derniers mois et repérer où nos prix sont plus élevés."}
+- {id: fr-loans, language: fr, countries: [MA], price: false, named: [Attijariwafa Bank, BMCE],
+   objective: "Comparer les offres de crédit immobilier d'Attijariwafa Bank, de BMCE et des autres banques au Maroc : taux, durée et frais de dossier."}
+- {id: fr-telecom, language: fr, countries: [MA], price: true, named: [Orange, Inwi, Maroc Telecom],
+   objective: "Surveiller chaque semaine les forfaits mobiles d'Orange, Inwi et Maroc Telecom : prix, volume de données et promotions."}
+- {id: en-saas, language: en, countries: [US], price: true, currency: USD, named: [Asana, Trello],
+   objective: "Compare the public pricing plans of Asana, Trello and similar project-management tools for US customers, in US dollars."}
+- {id: en-ev-news, language: en, countries: [DE], price: false,
+   objective: "Follow what the German press says about electric-car makers and which brand is mentioned most."}
+- {id: en-grocery, language: en, countries: [GB], price: true, currency: GBP, named: [Tesco, Aldi],
+   objective: "Track the price of 50 everyday grocery products at Tesco, Aldi and other UK supermarkets every day, in pounds."}
+- {id: ar-phones, language: ar, countries: [MA], price: true, currency: MAD,
+   objective: "متابعة أسعار الهواتف الذكية وتوفرها لدى المتاجر الإلكترونية في المغرب بالدرهم المغربي."}
+- {id: ar-flights, language: ar, countries: [MA, ES], price: true, named: [Royal Air Maroc, Ryanair],
+   objective: "مقارنة أسعار تذاكر الطيران بين المغرب وإسبانيا لدى Royal Air Maroc و Ryanair وشركات أخرى."}
+- {id: ar-jobs, language: ar, countries: [MA], price: false, past: true,
+   objective: "معرفة الوظائف التي نشرتها شركات البرمجيات في المغرب خلال السنة الماضية والمهارات الأكثر طلباً."}

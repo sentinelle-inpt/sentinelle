@@ -11,9 +11,10 @@ Change a model only through a pull request approved by every part that uses it.
 """
 from .enums import (AnalysisType, ExecutionStatus, ProjectStatus, RecordType, ReportFormat,
                     SourceType, TaskStatus, TaskType)
-from .models import (AcquisitionOutput, AnalysisResult, AnalysisSettings, AttributeSpec, CollectionSettings,
-                     DateRange, EntityType, Evidence, ExtractedRecord, Finding, FxRate, Metric, ProcessedRecord,
-                     ProcessingOutput, ProjectConfig, QualityReport, SourceSpec, TaskOutcome, generic_entity_type)
+from .models import (AcquisitionOutput, AnalysisResult, AnalysisSettings, AttributeSpec, ChartSpec, CollectionSettings,
+                     Competitor, DateRange, EntityType, Evidence, ExtractedRecord, Finding, FxRate, Kpi, Metric, NewsQuery,
+                     ProcessedRecord, ProcessingOutput, ProjectConfig, QualityReport, ScheduleSpec, SourceSpec, TaskOutcome, generic_entity_type)
+from .plan import PlanItem, PlanSuggestion, ProjectPlan, SourceItem, compile_plan, plan_item
 from .templates import ProjectTemplate, TemplateSource, load_template, load_templates
 from .url_safety import UnsafeURLError, resolve_public, validate_url
 
@@ -24,5 +25,7 @@ __all__ = [
     "ProcessingOutput", "ProjectConfig", "QualityReport", "SourceSpec", "TaskOutcome",
     "AttributeSpec", "DateRange", "EntityType", "FxRate", "Metric", "ProjectTemplate", "TemplateSource",
     "generic_entity_type", "load_template", "load_templates",
+    "ChartSpec", "Competitor", "Kpi", "NewsQuery", "ScheduleSpec", "PlanItem", "PlanSuggestion", "ProjectPlan",
+    "SourceItem", "compile_plan", "plan_item",
     "UnsafeURLError", "resolve_public", "validate_url",
 ]
