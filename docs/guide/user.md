@@ -39,6 +39,18 @@ Changing a project's settings creates a new version. Earlier runs keep the versi
 - **Page changed.** The page no longer fits its rules. With the AI on, new rules are prepared and wait for your approval; the old ones stay until then.
 - **Keys for official APIs.** Encrypted, shared by your organisation and sent only to the host you name. They are never shown again.
 
+## Dashboards tab
+
+- **Create a dashboard** makes a first one from the project's settings, without AI.
+- **Edit** lets you drag cards, change what they show, add or remove them. Each save is a new version; if someone else saved meanwhile, you are told.
+- **Data and sources**, under every chart, shows the exact query, the figures and the records behind them.
+- **Ask** turns a question into a chart. The AI writes the query and never sees your figures. **Design with AI** builds a whole dashboard.
+- An average over time also moves when products join or leave it. The chart says so when that happens: split by item to see real price changes.
+
+## More analyses
+
+Choose them at the bottom of **Analysis**; they apply from the next run. A forecast needs 8 days of prices over two weeks, and always shows its method and range.
+
 ## Documents tab
 
 - **Upload** PDF, Word, PowerPoint, Excel, CSV, text or HTML files. They are visible to people who can open the project, never to other organisations.
@@ -65,4 +77,4 @@ Prices in different currencies are converted with a dated exchange rate, shown w
 
 - Summaries and findings are written in English, whatever the interface language.
 - The Arabic interface has not been reviewed by a native speaker.
-- News searches, key figures and charts from a plan are saved but not used yet. They arrive with Phase 5.
+- News searches from a plan are saved but not collected by themselves: add them as RSS sources.

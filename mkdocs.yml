@@ -35,6 +35,7 @@ nav:
       - Phase 2: phases/phase-2.md
       - Phase 3: phases/phase-3.md
       - Phase 4: phases/phase-4.md
+      - Phase 5: phases/phase-5.md
 exclude_docs: |
   share/
   team/
