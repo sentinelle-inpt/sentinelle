@@ -28,6 +28,8 @@ def test_from_zero_matches_the_models_and_can_go_back(url):
     engine = create_engine(url)
     with engine.connect() as c:
         diff = compare_metadata(MigrationContext.configure(c), Base.metadata)
+    # Search index on an expression that SQLite does not know: it lives in migration 0006 only.
+    diff = [d for d in diff if not (d[0] == "remove_index" and d[1].name == "ix_document_chunks_words")]
     assert diff == []
     command.downgrade(alembic_config(url), "base")
     assert set(inspect(engine).get_table_names()) == {"alembic_version"}

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .core.db import Base
 from .core.tenancy import TenantOwned
+from .core.vector import Embedding
 
 
 def now() -> datetime:
@@ -405,4 +406,62 @@ class Credential(TenantOwned, Base):
     name: Mapped[str] = mapped_column(String(40))
     host: Mapped[str] = mapped_column(String(255))
     secret: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+# --------------------------------------------------------------------------- internal documents and questions
+class Document(TenantOwned, Base):
+    """A file the organisation uploaded. The original stays in object storage until it expires or is deleted."""
+    __tablename__ = "documents"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    name: Mapped[str] = mapped_column(String(200))
+    storage_key: Mapped[str] = mapped_column(String(500))
+    size: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12), default="pending")      # pending reading ready failed
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    pages: Mapped[int] = mapped_column(Integer, default=0)
+    unit: Mapped[str] = mapped_column(String(10), default="")               # page slide sheet
+    redact: Mapped[bool] = mapped_column(default=False)                     # hide personal data in the searchable text
+    personal_data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+
+
+class DocumentChunk(TenantOwned, Base):
+    __tablename__ = "document_chunks"
+    id: Mapped[uuid.UUID] = pk()
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    page: Mapped[int] = mapped_column(Integer)
+    label: Mapped[str] = mapped_column(String(120), default="")
+    text: Mapped[str] = mapped_column(Text)
+    words: Mapped[str] = mapped_column(Text)                                # normalised terms, for search by words
+    embedding: Mapped[Optional[list[float]]] = mapped_column(Embedding, nullable=True)
+    embedding_model: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+
+
+class Conversation(TenantOwned, Base):
+    __tablename__ = "conversations"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))      # private to its author
+    title: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    messages: Mapped[list[Message]] = relationship(cascade="all, delete-orphan", order_by="Message.created_at")
+
+
+class Message(TenantOwned, Base):
+    """One question and its answer, with the sources as they were at that moment."""
+    __tablename__ = "messages"
+    id: Mapped[uuid.UUID] = pk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(String(12))                        # answered not_found passages failed
+    segments: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    citations: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    dropped: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

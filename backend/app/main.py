@@ -7,17 +7,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import agents, auth, executions, fx, projects, sources
+from .api import agents, auth, documents, executions, fx, projects, sources
 from .core.config import settings
 from .core.db import check_database
 
 
 async def _tick() -> None:
+    from .documents import purge_all
     from .scheduling import tick
     while True:
         await asyncio.sleep(60)
         try:
             await asyncio.to_thread(tick)
+            await asyncio.to_thread(purge_all)
         except Exception:
             logging.getLogger("sentinelle").exception("the schedule tick failed")
 
@@ -43,6 +45,7 @@ app.include_router(executions.router)
 app.include_router(fx.router)
 app.include_router(agents.router)
 app.include_router(sources.router)
+app.include_router(documents.router)
 
 
 @app.get("/api/health", tags=["health"])
