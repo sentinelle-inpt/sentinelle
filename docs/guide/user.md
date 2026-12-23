@@ -39,6 +39,16 @@ Changing a project's settings creates a new version. Earlier runs keep the versi
 - **Page changed.** The page no longer fits its rules. With the AI on, new rules are prepared and wait for your approval; the old ones stay until then.
 - **Keys for official APIs.** Encrypted, shared by your organisation and sent only to the host you name. They are never shown again.
 
+## Documents tab
+
+- **Upload** PDF, Word, PowerPoint, Excel, CSV, text or HTML files. They are visible to people who can open the project, never to other organisations.
+- **Ask your documents.** Each statement carries a number that leads to the passage and page it comes from. If the documents do not answer, the page says so.
+- Statements without a source, or with a figure the source does not contain, are left out and counted.
+- **With the AI off** you still get the closest passages.
+- Conversations are private to you.
+- **Personal data.** E-mails, phone numbers, IBANs, payment cards and Moroccan identity numbers are counted. Tick the box to hide them in search and answers. Detection is by written form: names and addresses are not found.
+- A scanned PDF has no text: run OCR on it first.
+
 ## Read a run
 
 | Status | Meaning |

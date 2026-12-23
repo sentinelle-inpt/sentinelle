@@ -65,6 +65,14 @@ The `beat` service ticks once a minute and the workers start what is due. Two be
 
 `BRAVE_SEARCH_API_KEY` (paid) lets the Scout search the web. Search queries, which contain words from the objective, are then sent to Brave. Without a key the model proposes addresses from memory and a program checks each one.
 
+## Documents and search by meaning
+
+Search by words always works. Set `EMBEDDING_MODEL` to add search by meaning. With a hosted provider, the text of every document is sent to it; with Ollama it stays on your machine. After changing the model, upload the documents again: vectors of different models cannot be compared.
+
+With the AI on, the passages found for a question are sent to the model chosen for `chat`.
+
+Expired documents are deleted every hour, file included. Backups keep them until the backup itself expires.
+
 ## Collect responsibly
 
 Set `SCRAPER_USER_AGENT` with a real contact before collecting from real sites, and check each site's terms of use. Sentinelle obeys robots.txt and its crawl delay, but it cannot read terms of use for you.
