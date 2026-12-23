@@ -1,0 +1,12 @@
+{
+  "name": "sentinelle-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "node gallery.cjs && node check.cjs && node launch.cjs && node landing.cjs",
+    "test:contract": "node contract.cjs",
+    "verify": "npm --prefix .. run build && npm --prefix .. run standalone && npm test && npm run test:contract"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1"
+  }
+}
