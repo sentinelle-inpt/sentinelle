@@ -30,6 +30,8 @@ def monitor_prices(current: list[ProcessedRecord], previous: list[ProcessedRecor
         old = prev.get(k)
         if old is None:
             change, pct = "new", None
+        elif old.currency and p.currency and old.currency != p.currency:
+            change, pct = "currency_changed", None
         elif abs(p.price - old.price) < 0.005:
             change, pct = "unchanged", 0.0
         else:

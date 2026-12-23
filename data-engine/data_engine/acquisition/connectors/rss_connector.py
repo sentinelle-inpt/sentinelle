@@ -17,7 +17,7 @@ class RssConnector(BaseConnector):
 
     async def fetch(self, url, *, extraction_schema=None, wait_for=None, screenshot=False) -> FetchResult:
         try:
-            async with httpx.AsyncClient(timeout=30, follow_redirects=False,
+            async with httpx.AsyncClient(timeout=30, follow_redirects=True, proxy=self.proxy, trust_env=False,
                                          headers={"User-Agent": USER_AGENT}) as c:
                 r = await c.get(url)
             if r.status_code >= 400:
@@ -33,6 +33,7 @@ class RssConnector(BaseConnector):
                 "summary": (e.get("summary") or "")[:500],
                 "source": (e.get("source") or {}).get("title") or feed.feed.get("title"),
             } for e in feed.entries[:limit]]
-            return FetchResult(url=url, ok=True, status_code=r.status_code, html=r.text, items=rows)
+            return FetchResult(url=url, ok=True, status_code=r.status_code, html=r.text, items=rows,
+                               final_url=str(r.url))
         except Exception as e:
             return FetchResult(url=url, ok=False, error=f"{type(e).__name__}: {e}")

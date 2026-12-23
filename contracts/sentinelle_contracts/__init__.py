@@ -14,12 +14,12 @@ from .enums import (AnalysisType, ExecutionStatus, ProjectStatus, RecordType, Re
 from .models import (AcquisitionOutput, AnalysisResult, AnalysisSettings, CollectionSettings,
                      Evidence, ExtractedRecord, Finding, ProcessedRecord, ProcessingOutput,
                      ProjectConfig, QualityReport, SourceSpec, TaskOutcome)
-from .url_safety import UnsafeURLError, validate_url
+from .url_safety import UnsafeURLError, resolve_public, validate_url
 
 __all__ = [
     "AnalysisType", "ExecutionStatus", "ProjectStatus", "RecordType", "ReportFormat", "SourceType",
     "TaskStatus", "TaskType", "AcquisitionOutput", "AnalysisResult", "AnalysisSettings",
     "CollectionSettings", "Evidence", "ExtractedRecord", "Finding", "ProcessedRecord",
     "ProcessingOutput", "ProjectConfig", "QualityReport", "SourceSpec", "TaskOutcome",
-    "UnsafeURLError", "validate_url",
+    "UnsafeURLError", "resolve_public", "validate_url",
 ]

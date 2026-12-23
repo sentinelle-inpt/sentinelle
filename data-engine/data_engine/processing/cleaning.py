@@ -12,11 +12,23 @@ CURRENCY_TOKENS = [
 ]
 
 AVAILABILITY = {
-    "in_stock": ["en stock", "disponible", "in stock", "available", "oui", "yes"],
-    "out_of_stock": ["rupture", "épuisé", "epuise", "out of stock", "indisponible", "sold out"],
+    "in_stock": ["en stock", "disponible", "disponibles", "in stock", "available", "oui", "yes", "متوفر", "متاح"],
+    "out_of_stock": ["rupture", "épuisé", "épuisée", "epuise", "out of stock", "indisponible", "sold out",
+                     "unavailable", "غير متوفر", "غير متاح", "نفد"],
     "on_order": ["sur commande", "on order", "pre-order", "précommande", "precommande"],
     "on_request": ["prix sur demande", "sur demande", "on request"],
 }
+
+
+# "not available", "non disponible", "n'est plus en stock": a negation just before an in-stock wording
+_NEGATED = re.compile(r"\b(?:not|no longer|non|pas|plus|never|jamais)\s+(?:currently\s+|actuellement\s+)?"
+                      r"(?:available|disponibles?|in stock|en stock)\b")
+_THREE_DECIMALS = re.compile(r"\b(?:tnd|kwd|bhd|omr|jod|iqd|lyd|dt)\b", re.I)   # currencies divided in 1000
+
+
+def _is_thousands(head: str, tail: str, raw: str) -> bool:
+    """'1.299' and '1,299' mean 1299 in shops, except '0.999' and three-decimal currencies."""
+    return len(tail) == 3 and head not in ("", "0") and not _THREE_DECIMALS.search(raw)
 
 
 def parse_price(raw: Any) -> Optional[float]:
@@ -37,8 +49,10 @@ def parse_price(raw: Any) -> Optional[float]:
             num = num.replace(",", "")
     elif "," in num:                                      # 1,299 (thousands) or 12,50 (decimals)
         head, _, tail = num.rpartition(",")
-        num = num.replace(",", "") if len(tail) == 3 else f"{head.replace(',', '')}.{tail}"
+        num = num.replace(",", "") if num.count(",") > 1 or _is_thousands(head, tail, s) else f"{head}.{tail}"
     elif num.count(".") > 1:                              # 1.299.000
+        num = num.replace(".", "")
+    elif "." in num and _is_thousands(*num.split("."), s):   # 1.299 MAD
         num = num.replace(".", "")
     try:
         return float(num)
@@ -58,8 +72,11 @@ def normalize_availability(raw: Any) -> str:
     s = str(raw or "").strip().lower()
     if not s:
         return "unknown"
+    negated = bool(_NEGATED.search(s.replace("’", "'")))
     for label in ("on_request", "on_order", "out_of_stock", "in_stock"):   # most specific first
-        if any(token in s for token in AVAILABILITY[label]):
+        if label == "in_stock" and negated:
+            return "out_of_stock"
+        if any(re.search(rf"(?<!\w){re.escape(token)}(?!\w)", s) for token in AVAILABILITY[label]):
             return label
     return "unknown"
 

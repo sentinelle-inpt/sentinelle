@@ -12,7 +12,7 @@ from uuid import UUID
 from sentinelle_contracts import (AnalysisResult, AnalysisType, Evidence, Finding, ProcessedRecord,
                                   RecordType)
 
-METHOD_VERSION = "1.0"
+METHOD_VERSION = "1.1"        # 1.1: never compares amounts in different currencies
 
 
 def _ev(p: ProcessedRecord) -> Evidence:
@@ -29,6 +29,7 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
             by_entity[p.entity][p.competitor] = p
 
     table, findings = [], []
+    mixed: list[str] = []
     index_sum: dict[str, list[float]] = defaultdict(list)
     cheapest_count: dict[str, int] = defaultdict(int)
     compared = 0
@@ -39,7 +40,12 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
             p = by_entity[entity].get(c)
             row[c] = p.price if p and p.price is not None else None
             row[f"{c}__availability"] = p.availability if p else None
-        if len(priced) >= 2:
+        # An unknown currency is accepted next to ONE known currency; two known ones are never compared.
+        currencies = {p.currency for p in priced.values() if p.currency}
+        row["currencies"] = sorted(currencies)
+        if len(currencies) > 1:
+            mixed.append(entity)
+        if len(priced) >= 2 and len(currencies) <= 1:
             compared += 1
             lo_c = min(priced, key=lambda c: priced[c].price)
             lo, hi = priced[lo_c].price, max(p.price for p in priced.values())
@@ -78,6 +84,9 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
         "Prices are compared as published, without delivery costs or promotions.",
         "The result covers the configured sources only, not the whole market.",
     ]
+    if mixed:
+        limitations.append(f"{len(mixed)} product(s) not compared because their prices are in different "
+                           f"currencies: {', '.join(mixed[:5])}.")
     unpriced = [p for p in offers if p.price is None]
     if unpriced:
         limitations.append(f"{len(unpriced)} offer(s) had no usable price and were left out of the comparison.")

@@ -26,6 +26,7 @@ from .connectors.api_connector import ApiConnector
 from .connectors.crawl4ai_connector import Crawl4AIConnector
 from .connectors.playwright_connector import PlaywrightConnector
 from .connectors.rss_connector import RssConnector
+from .egress import EgressGuard
 from .safety import DomainRateLimiter, RobotsCache
 
 MAX_ATTEMPTS = 2
@@ -54,10 +55,10 @@ class State(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(storage: Storage):
-    connectors = {"crawl4ai": Crawl4AIConnector(), "playwright": PlaywrightConnector(),
-                  "api": ApiConnector(), "rss": RssConnector()}
-    robots, limiter = RobotsCache(), DomainRateLimiter()
+def build_graph(storage: Storage, egress: EgressGuard):
+    connectors = {"crawl4ai": Crawl4AIConnector(egress.url), "playwright": PlaywrightConnector(egress.url),
+                  "api": ApiConnector(egress.url), "rss": RssConnector(egress.url)}
+    robots, limiter = RobotsCache(egress.url), DomainRateLimiter()
 
     def log(state: State, agent: str, msg: str) -> None:
         state["log"].append(f"[{agent}] {msg}")
@@ -72,6 +73,9 @@ def build_graph(storage: Storage):
                                   status=TaskStatus.PENDING, connector=connector)
             if spec.extraction_schema is None and connector == "crawl4ai" and llm.llm_config():
                 try:
+                    validate_url(spec.url)
+                    if why := await robots.check(spec.url):
+                        raise PermissionError(why)
                     probe = await connectors["crawl4ai"].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
                     schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
                                                      f"{state['ctx']['objective']}. Extract every item card.")
@@ -92,9 +96,11 @@ def build_graph(storage: Storage):
                 out.status, out.error = TaskStatus.SKIPPED, f"blocked by SSRF policy: {e}"
                 log(state, "guard", f"BLOCKED {spec.url}: {e}")
                 continue
-            if spec.source_type != SourceType.API and not await robots.can_fetch(spec.url):
-                out.status, out.error = TaskStatus.SKIPPED, "disallowed by robots.txt"
-                log(state, "guard", f"SKIPPED {spec.url}: robots.txt")
+            # An official API is governed by its terms of use, not by robots.txt, but only if declared so.
+            official = spec.source_type == SourceType.API and (spec.extraction_schema or {}).get("official_api") is True
+            if not official and (reason := await robots.check(spec.url)):
+                out.status, out.error = TaskStatus.SKIPPED, reason
+                log(state, "guard", f"SKIPPED {spec.url}: {reason}")
                 continue
             log(state, "guard", f"allowed {spec.url}")
         return {"jobs": state["jobs"], "log": state["log"]}
@@ -106,15 +112,21 @@ def build_graph(storage: Storage):
         async def run(job: Job) -> None:
             spec, out = job["spec"], job["outcome"]
             async with sem:
-                await limiter.wait(spec.url)
+                await limiter.wait(spec.url, robots.crawl_delay(spec.url))
                 out.status, out.started_at = TaskStatus.RUNNING, _now()
                 job["attempts"] += 1
                 res = await connectors[out.connector].fetch(
                     spec.url, extraction_schema=spec.extraction_schema, wait_for=spec.wait_for)
                 out.finished_at = _now()
+                if res.ok and (res.status_code or 200) >= 400:      # an error page is not data
+                    res.ok, res.error = False, f"HTTP {res.status_code}"
                 if not res.ok:
                     out.status, out.error = TaskStatus.FAILED, (res.error or "fetch failed")[:500]
                     log(state, "collector", f"{spec.name}: FAILED via {out.connector}")
+                    return
+                if res.final_url and res.final_url != spec.url and (why := await robots.check(res.final_url)):
+                    out.status, out.error = TaskStatus.SKIPPED, f"redirected to {res.final_url}: {why}"
+                    log(state, "collector", f"{spec.name}: result discarded, {out.error}")
                     return
                 base = f"raw/{ctx['execution_id']}/{spec.source_id}"
                 ext, ctype = SNAPSHOT_EXT.get(out.connector, ("html", "text/html"))
@@ -169,6 +181,8 @@ def build_graph(storage: Storage):
                 unique.append(r)
         for c in connectors.values():
             await c.close()
+        for b in dict.fromkeys(egress.blocked):
+            log(state, "guard", f"BLOCKED connection to {b}")
         log(state, "handoff", f"{len(unique)} records handed to processing")
         return {"records": unique, "log": state["log"]}
 
@@ -188,12 +202,12 @@ def build_graph(storage: Storage):
 async def run_acquisition_async(sources: list[SourceSpec], *, execution_id: UUID, project_id: UUID,
                                 config_version: int, storage: Storage, objective: str = "",
                                 max_items: int = 200) -> AcquisitionOutput:
-    graph = build_graph(storage)
-    final = await graph.ainvoke({
-        "ctx": {"sources": sources, "execution_id": execution_id, "project_id": project_id,
-                "config_version": config_version, "objective": objective, "max_items": max_items},
-        "jobs": [], "records": [], "log": [],
-    })
+    async with EgressGuard() as egress:
+        final = await build_graph(storage, egress).ainvoke({
+            "ctx": {"sources": sources, "execution_id": execution_id, "project_id": project_id,
+                    "config_version": config_version, "objective": objective, "max_items": max_items},
+            "jobs": [], "records": [], "log": [],
+        })
     return AcquisitionOutput(tasks=[j["outcome"] for j in final["jobs"]],
                              records=final["records"], log=final["log"])
 
