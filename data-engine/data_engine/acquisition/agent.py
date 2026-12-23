@@ -24,6 +24,7 @@ from ..common.storage import Storage
 from . import llm
 from .connectors.api_connector import ApiConnector
 from .connectors.crawl4ai_connector import Crawl4AIConnector
+from .connectors.file_connector import FileConnector
 from .connectors.playwright_connector import PlaywrightConnector
 from .connectors.rss_connector import RssConnector
 from .egress import EgressGuard
@@ -32,10 +33,10 @@ from .safety import DomainRateLimiter, RobotsCache
 MAX_ATTEMPTS = 2
 CONCURRENCY = 3
 CONNECTOR_FOR = {SourceType.STATIC_PAGE: "crawl4ai", SourceType.DYNAMIC_PAGE: "crawl4ai",
-                 SourceType.API: "api", SourceType.RSS_FEED: "rss"}
-FALLBACK = {"crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss"}
+                 SourceType.API: "api", SourceType.RSS_FEED: "rss", SourceType.FILE: "file"}
+FALLBACK = {"crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss", "file": "file"}
 RECORD_TYPE = {"rss": RecordType.NEWS_ARTICLE, "api": RecordType.API_ITEM}
-SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml")}
+SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml"), "file": ("csv", "text/csv")}
 
 
 def _now() -> datetime:
@@ -55,9 +56,20 @@ class State(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(storage: Storage, egress: EgressGuard):
+def _observed(item: dict[str, Any], default: datetime) -> datetime:
+    """An imported row may say when its value was true."""
+    try:
+        d = datetime.fromisoformat(str(item["observed_on"]))
+    except (KeyError, ValueError):
+        return default
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None = None,
+                credentials: dict[str, tuple[str, str]] | None = None):
     connectors = {"crawl4ai": Crawl4AIConnector(egress.url), "playwright": PlaywrightConnector(egress.url),
-                  "api": ApiConnector(egress.url), "rss": RssConnector(egress.url)}
+                  "api": ApiConnector(egress.url, credentials), "rss": RssConnector(egress.url),
+                  "file": FileConnector(storage, f"imports/{project_id}/")}
     robots, limiter = RobotsCache(egress.url), DomainRateLimiter()
 
     def log(state: State, agent: str, msg: str) -> None:
@@ -90,6 +102,8 @@ def build_graph(storage: Storage, egress: EgressGuard):
     async def guard(state: State) -> State:
         for job in state["jobs"]:
             spec, out = job["spec"], job["outcome"]
+            if spec.source_type == SourceType.FILE:            # no network: the connector checks who owns the file
+                continue
             try:
                 validate_url(spec.url)
             except UnsafeURLError as e:
@@ -133,12 +147,13 @@ def build_graph(storage: Storage, egress: EgressGuard):
                 raw_key = storage.put(f"{base}/snapshot.{ext}", res.html.encode("utf-8"), ctype)
                 shot_key = storage.put(f"{base}/screenshot.png", res.screenshot_png, "image/png") \
                     if res.screenshot_png else None
-                items = res.items[: ctx["max_items"]]
+                items = res.items if out.connector == "file" else res.items[: ctx["max_items"]]
                 for item in items:
                     records.append(ExtractedRecord(
                         execution_id=ctx["execution_id"], project_id=ctx["project_id"],
                         config_version=ctx["config_version"], source_id=spec.source_id,
-                        source_url=spec.url, competitor=spec.competitor,
+                        source_url=spec.url, competitor=(out.connector == "file" and item.get("competitor")) or spec.competitor,
+                        **({"collected_at": _observed(item, _now())} if out.connector == "file" else {}),
                         record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
                         fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
                 out.status, out.error, out.records = TaskStatus.SUCCEEDED, None, len(items)
@@ -201,9 +216,10 @@ def build_graph(storage: Storage, egress: EgressGuard):
 
 async def run_acquisition_async(sources: list[SourceSpec], *, execution_id: UUID, project_id: UUID,
                                 config_version: int, storage: Storage, objective: str = "",
-                                max_items: int = 200) -> AcquisitionOutput:
+                                max_items: int = 200,
+                                credentials: dict[str, tuple[str, str]] | None = None) -> AcquisitionOutput:
     async with EgressGuard() as egress:
-        final = await build_graph(storage, egress).ainvoke({
+        final = await build_graph(storage, egress, project_id, credentials).ainvoke({
             "ctx": {"sources": sources, "execution_id": execution_id, "project_id": project_id,
                     "config_version": config_version, "objective": objective, "max_items": max_items},
             "jobs": [], "records": [], "log": [],
@@ -215,3 +231,26 @@ async def run_acquisition_async(sources: list[SourceSpec], *, execution_id: UUID
 def run_acquisition(sources: list[SourceSpec], **kwargs) -> AcquisitionOutput:
     """Synchronous entry point used by the Celery worker."""
     return asyncio.run(run_acquisition_async(sources, **kwargs))
+
+
+def fetch_page(url: str, wait_for: str | None = None) -> str:
+    """One page, under the same rules as a collection. Raises ValueError with the reason if it may not or cannot be read."""
+    async def run() -> str:
+        async with EgressGuard() as egress:
+            try:
+                validate_url(url)
+            except UnsafeURLError as e:
+                raise ValueError(str(e)) from e
+            robots, browser = RobotsCache(egress.url), Crawl4AIConnector(egress.url)
+            if why := await robots.check(url):
+                raise ValueError(why)
+            try:
+                res = await browser.fetch(url, wait_for=wait_for, screenshot=False)
+            finally:
+                await browser.close()
+            if not res.ok or (res.status_code or 200) >= 400:
+                raise ValueError(res.error or f"HTTP {res.status_code}")
+            if res.final_url and res.final_url != url and (why := await robots.check(res.final_url)):
+                raise ValueError(f"redirected to a page that is {why}")
+            return res.html
+    return asyncio.run(run())

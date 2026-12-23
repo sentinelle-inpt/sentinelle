@@ -13,6 +13,7 @@ class SourceType(str, Enum):
     DYNAMIC_PAGE = "dynamic_page"    # JavaScript-rendered, needs a headless browser
     API = "api"                      # official JSON API (GET)
     RSS_FEED = "rss_feed"            # RSS / Atom
+    FILE = "file"                    # CSV or Excel uploaded by a user
 
 
 class TaskType(str, Enum):
