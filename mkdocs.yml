@@ -33,7 +33,9 @@ nav:
       - Phase 0: phases/phase-0.md
       - Phase 1: phases/phase-1.md
       - Phase 2: phases/phase-2.md
+      - Phase 3: phases/phase-3.md
 exclude_docs: |
+  share/
   team/
   plan-to-thursday.md
   demo-script.md

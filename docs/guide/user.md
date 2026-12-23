@@ -20,15 +20,24 @@ Select **New project**, then choose one of three ways.
 
 The AI proposes the scope, competitors, attributes to compare, sources, news searches, keywords, key figures, analyses, charts and collection frequency. Each line has a reason and a confidence level. Keep, **edit** or **remove** every line, and **add** what is missing. Nothing is collected and no project exists until you select **Create the project**; your choices then become configuration version 1.
 
-- Competitors and addresses are **not checked yet**. The AI can be wrong: confirm that each one exists.
+- Competitors and addresses in a plan are **not checked yet**. The AI can be wrong: confirm that each one exists.
 - A website shows today's prices only, so price history starts at your first run.
-- The frequency is saved, but runs do not start by themselves yet.
+- The frequency is saved but off. Switch it on in the **Collection** tab.
 
 ### Before the first run
 
-Each web page needs extraction rules: where each item sits on the page, and where its fields are. In **Configuration & sources**, pages marked *rules missing* need them; select **Extraction rules**. RSS feeds need none.
+Each web page needs extraction rules: where each item sits on the page, and where its fields are. In **Configuration & sources**, pages marked *rules missing* need them; select **Extraction rules**. RSS feeds need none. With the AI on, **Collection → Write the rules with AI** prepares them; you see a sample before you approve.
 
 Changing a project's settings creates a new version. Earlier runs keep the version they used.
+
+## Collection tab
+
+- **Automatic runs.** Every hour, day, week or month, in the project's time zone. If the system was off, missed runs are done once, not once each. A run that cannot start says why.
+- **Find sources.** The Scout proposes pages and feeds, opens each one and shows whether robots.txt allows it. Nothing is collected until you select **Approve**.
+- **Import a file.** CSV or Excel, column names in the first row. The column that names the item is required. `competitor` and `country` are optional; `observed_on` (2026-09-30) gives past prices their real date. The file is read once, at the next run.
+- **Source health.** Reliability over the last ten runs, recent ones counting more.
+- **Page changed.** The page no longer fits its rules. With the AI on, new rules are prepared and wait for your approval; the old ones stay until then.
+- **Keys for official APIs.** Encrypted, shared by your organisation and sent only to the host you name. They are never shown again.
 
 ## Read a run
 
@@ -46,4 +55,4 @@ Prices in different currencies are converted with a dated exchange rate, shown w
 
 - Summaries and findings are written in English, whatever the interface language.
 - The Arabic interface has not been reviewed by a native speaker.
-- News searches, key figures, charts and frequency from a plan are saved but not used yet. They arrive with Phases 3 and 5.
+- News searches, key figures and charts from a plan are saved but not used yet. They arrive with Phase 5.

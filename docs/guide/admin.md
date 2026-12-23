@@ -47,13 +47,23 @@ Everything except plan proposals works without AI. To switch it on, set `LLM_DEF
 
 ## Keys for official APIs
 
-Users write source definitions, so a definition can never read server settings. To offer a key, set it with the one host allowed to receive it:
+Users can store keys themselves in **Collection → Keys for official APIs**: encrypted with `CREDENTIALS_KEY`, bound to one host. Keep a copy of `CREDENTIALS_KEY`: without it the stored keys cannot be read, and changing it means entering them again. Production refuses to start without it.
+
+An operator can also provide a key from the settings. Users write source definitions, so a definition can never read server settings. To offer a key, set it with the one host allowed to receive it:
 
 ```
 SOURCE_KEY_YOUTUBE=www.googleapis.com|your-key
 ```
 
 A source then uses `${SOURCE_KEY_YOUTUBE}`, over HTTPS only.
+
+## Scheduled runs
+
+The `beat` service ticks once a minute and the workers start what is due. Two beats or several workers are harmless: each slot is claimed once in the database. Without Docker, the API ticks by itself.
+
+## Web search for the Source Scout
+
+`BRAVE_SEARCH_API_KEY` (paid) lets the Scout search the web. Search queries, which contain words from the objective, are then sent to Brave. Without a key the model proposes addresses from memory and a program checks each one.
 
 ## Collect responsibly
 
