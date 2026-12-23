@@ -20,8 +20,9 @@ from sentinelle_contracts import ProjectPlan
 from sentinelle_llm import LLMError
 
 from .core.config import settings
+from .dashboards import catalogue, save_design
 from .llm import gateway
-from .models import AgentRun, AgentStep, DataSource, LlmCall, PageChange, PlanSuggestion, SourceProposal
+from .models import AgentRun, AgentStep, DataSource, LlmCall, PageChange, PlanSuggestion, Project, SourceProposal
 from .pipeline import tenant_session
 from .worker import celery_app
 
@@ -69,7 +70,14 @@ def _extractor_tools(db: Session, run: AgentRun) -> Tools:
     return {"read_page": read_page, "try_rules": test_rules}
 
 
-TOOLS: dict[str, Callable[[Session, AgentRun], Tools]] = {"scout": _scout_tools, "extractor": _extractor_tools}
+def _designer_tools(db: Session, run: AgentRun) -> Tools:
+    project = db.get(Project, run.project_id)
+    if project is None:
+        raise AgentError("The project no longer exists.")
+    return {"catalogue": lambda: catalogue(db, project)}
+
+
+TOOLS: dict[str, Callable[[Session, AgentRun], Tools]] = {"scout": _scout_tools, "extractor": _extractor_tools, "designer": _designer_tools}
 
 
 # ---- what to do with the result of each agent
@@ -111,7 +119,7 @@ def _apply_rules(db: Session, run: AgentRun, state: dict[str, Any]) -> dict[str,
 
 
 FINISH: dict[str, Callable[[Session, AgentRun, dict[str, Any]], dict[str, Any]]] = {
-    "planner": _save_plan, "scout": _save_proposals, "extractor": _apply_rules}
+    "planner": _save_plan, "scout": _save_proposals, "extractor": _apply_rules, "designer": save_design}
 
 
 def start_run(db: Session, background: BackgroundTasks, agent: str, data: dict[str, Any], *, project_id: UUID | None = None,

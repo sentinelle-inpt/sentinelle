@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -21,18 +21,21 @@ from sqlalchemy.orm import Session
 
 from data_engine.acquisition import run_acquisition
 from data_engine.acquisition.extraction import Profile
-from data_engine.analytics import in_scope, run_analyses
+from data_engine.analytics import Point, in_scope, run_analyses
 from data_engine.common.storage import get_storage
 from data_engine.processing import process_records
 from data_engine.reporting import render_csv, render_pdf
-from sentinelle_contracts import (AnalysisResult as AnalysisResultModel, ExtractedRecord,
-                                  ProcessedRecord as ProcessedModel, QualityReport, RecordType, SourceSpec, TaskOutcome, TaskStatus)
+from sentinelle_agents.sentiment import read_tone
+from sentinelle_llm import LLMError
+from sentinelle_contracts import (AnalysisType, AnalysisResult as AnalysisResultModel, ExtractedRecord,
+                                  ProcessedRecord as ProcessedModel, QualityReport, RecordType, SourceSpec, SourceType, TaskOutcome, TaskStatus)
 
 from .configs import read_settings
 from .core.db import SessionLocal
 from .core.tenancy import set_tenant
 from .credentials import unlocked
 from .fx import fx_table
+from .llm import gateway, llm_settings
 from .models import (AnalysisResult, Collection, DataRecord, DataSource, Entity, Execution, Observation, ProcessedRecord,
                      Project, ProjectConfig, Report, Task)
 from .sources import note_changes, propose_new_rules
@@ -92,10 +95,15 @@ def _utc(d: datetime | None) -> datetime | None:
     return d.replace(tzinfo=timezone.utc) if d and d.tzinfo is None else d
 
 
-def _source_facts(spec: SourceSpec | None) -> dict[str, Any]:
+def _source_facts(spec: SourceSpec | None, fields: dict[str, Any]) -> dict[str, Any]:
     if spec is None:
         return {}
     facts: dict[str, Any] = {"country": spec.country, "currency": spec.currency, "entity_type": spec.entity_type}
+    if spec.source_type == SourceType.FILE:             # each row of an import may name its own country and currency
+        for name, length in (("country", 2), ("currency", 3)):
+            code = str(fields.get(name) or "").strip().upper()
+            if len(code) == length and code.isascii() and code.isalpha():
+                facts[name] = code
     if spec.entity_type:                  # an API or feed that lists entities is treated like a page that does
         facts["record_type"] = RecordType.PRODUCT_OFFER
     return facts
@@ -119,6 +127,28 @@ def _observe(db: Session, ex: Execution, records: list[ProcessedModel], entities
         if p.availability:
             db.add(Observation(**common, metric="availability", text_value=p.availability,
                                value=None if p.availability == "unknown" else float(p.availability == "in_stock")))
+
+
+def _history(db: Session, ex: Execution) -> list[Point]:
+    """Prices of the last year, this run left out: the current values are compared with them."""
+    rows = db.execute(select(Observation.competitor, Entity.name, Observation.variant, Observation.country, Observation.currency,
+                             Observation.observed_at, Observation.value).join(Entity, Entity.id == Observation.entity_id)
+                      .where(Observation.project_id == ex.project_id, Observation.metric == "price", Observation.value.is_not(None),
+                             Observation.execution_id != ex.id, Observation.observed_at >= _now() - timedelta(days=365)))
+    return [Point(c, name, variant, country, currency, _utc(at) or at, value) for c, name, variant, country, currency, at, value in rows]
+
+
+def _tone(db: Session, ex: Execution, cfg: Any, records: list[ProcessedModel]) -> list[AnalysisResultModel]:
+    """Needs a model. Without one, or if it fails, the run goes on and says so."""
+    if AnalysisType.SENTIMENT not in cfg.analysis.modules:
+        return []
+    names = sorted({c.name for c in cfg.competitors} | {p.competitor for p in records if p.competitor and p.record_type == RecordType.PRODUCT_OFFER})
+    try:
+        llm_settings().model_for("classify")                 # say that the AI is off, even when there is no news
+        return [read_tone(gateway(db, ex.project_id), records, names, execution_id=ex.id, config_version=ex.config_version)]
+    except LLMError as e:
+        return [AnalysisResultModel(analysis_type=AnalysisType.SENTIMENT, execution_id=ex.id, config_version=ex.config_version,
+                                    summary="The tone of the news was not read.", limitations=[str(e)])]
 
 
 # --------------------------------------------------------------------------- stage 1: acquisition (M3)
@@ -181,7 +211,7 @@ def process(execution_id: str, organisation_id: str) -> str:
             raw = [ExtractedRecord(record_id=r.id, execution_id=eid, project_id=ex.project_id,
                                    config_version=ex.config_version, source_id=r.source_id or r.id,
                                    source_url=r.source_url, competitor=r.competitor, fields=r.fields, raw_storage_key=r.raw_storage_key, collected_at=_utc(r.collected_at),
-                                   content_hash=r.content_hash, **{"record_type": r.record_type, **_source_facts(specs.get(r.source_id))}) for r in rows]
+                                   content_hash=r.content_hash, **{"record_type": r.record_type, **_source_facts(specs.get(r.source_id), r.fields)}) for r in rows]
             entities = {(e.entity_type, e.name): e for e in db.scalars(select(Entity).where(Entity.project_id == ex.project_id))}
             known: dict[str, list[str]] = {}
             for kind, name in entities:
@@ -237,7 +267,8 @@ def analyse(execution_id: str, organisation_id: str) -> str:
             results = run_analyses(current, cfg.analysis, execution_id=eid,
                                    config_version=ex.config_version, previous=previous,
                                    fx=fx_table(db, cfg.analysis.max_rate_age_days),
-                                   ignore_words=[w for t in cfg.entity_types for w in t.ignore_words])
+                                   ignore_words=[w for t in cfg.entity_types for w in t.ignore_words],
+                                   history=_history(db, ex), extra=_tone(db, ex, cfg, current))
             for r in results:
                 db.add(AnalysisResult(execution_id=eid, config_id=ex.config_id, config_version=ex.config_version,
                                       analysis_type=r.analysis_type.value, payload=r.model_dump(mode="json")))
