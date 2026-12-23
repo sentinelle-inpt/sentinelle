@@ -6,7 +6,8 @@ import ConfigTab from './ConfigTab'
 import OverviewTab from './OverviewTab'
 import ExecutionsTab from '../executions/ExecutionsTab'
 import DataExplorerTab from '../data-explorer/DataExplorerTab'
-import { AnalysisTab, ReportsTab } from './ResultPanels'
+import AnalysisTab from '../analysis/AnalysisTab'
+import ReportsTab from '../reports/ReportsTab'
 import { active } from '../executions/useExecutions'
 
 export type TabProps = {
