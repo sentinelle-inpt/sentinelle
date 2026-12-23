@@ -1,6 +1,6 @@
 # ADR 0004: Own a thin LLM gateway with one adapter per provider
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR 0001: Evolve v1 instead of rewriting
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

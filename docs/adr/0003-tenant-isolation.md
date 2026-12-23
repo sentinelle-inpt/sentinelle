@@ -1,6 +1,6 @@
 # ADR 0003: Isolate tenants with shared tables and row-level security
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

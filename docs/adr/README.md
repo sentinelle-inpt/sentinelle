@@ -1,6 +1,6 @@
 # Architecture decision records
 
-All are **proposed** until the v2 plan is approved. Later changes get a new record that replaces the old one.
+All are **accepted**. Later changes get a new record that replaces the old one.
 
 | # | Decision |
 |---|---|

@@ -1,6 +1,6 @@
 # ADR 0005: Ground every statement and check it in code
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

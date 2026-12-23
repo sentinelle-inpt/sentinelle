@@ -1,0 +1,41 @@
+site_name: Sentinelle
+site_description: Competitive intelligence platform
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy]
+  palette:
+    - { media: "(prefers-color-scheme: light)", scheme: default, primary: indigo, toggle: { icon: material/weather-night, name: Dark mode } }
+    - { media: "(prefers-color-scheme: dark)", scheme: slate, primary: indigo, toggle: { icon: material/weather-sunny, name: Light mode } }
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.tasklist: { custom_checkbox: true }
+  - pymdownx.superfences:
+      custom_fences: [{ name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }]
+nav:
+  - Home: index.md
+  - User guide: guide/user.md
+  - Administration: guide/admin.md
+  - Development: guide/developer.md
+  - Architecture: architecture-v2.md
+  - Roadmap: roadmap-v2.md
+  - Decisions: 
+      - adr/README.md
+      - adr/0001-evolve-v1.md
+      - adr/0002-configurable-entities-observations.md
+      - adr/0003-tenant-isolation.md
+      - adr/0004-llm-gateway.md
+      - adr/0005-grounding.md
+      - adr/0006-semantic-layer.md
+      - adr/0007-egress-guard.md
+      - adr/0008-agent-runtime.md
+  - Phase reports:
+      - Phase 0: phases/phase-0.md
+exclude_docs: |
+  team/
+  plan-to-thursday.md
+  demo-script.md
+  git-multi-account.md
+  interfaces.md
+  ai-agents.md
+  troubleshooting.md

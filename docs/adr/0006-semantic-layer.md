@@ -1,6 +1,6 @@
 # ADR 0006: Let models write query descriptions, never SQL
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

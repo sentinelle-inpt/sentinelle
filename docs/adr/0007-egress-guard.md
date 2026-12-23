@@ -1,6 +1,6 @@
 # ADR 0007: Send all web traffic through one egress guard
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

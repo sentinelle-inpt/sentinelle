@@ -1,6 +1,6 @@
 # ADR 0002: Describe markets with entity schemas and one observations table
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 

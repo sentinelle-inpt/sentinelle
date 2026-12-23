@@ -1,6 +1,6 @@
 # ADR 0008: Run agents with LangGraph checkpoints on Celery
 
-Status: proposed · 23 December 2026
+Status: accepted · 23 December 2026
 
 ## Context
 
