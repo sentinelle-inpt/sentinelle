@@ -1,22 +1,21 @@
 // Project workspace with its six areas (owner: M2; Analysis and Reports tabs: M6).
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { api, type Overview } from "../../api/client";
-import { Badge, ErrorBox } from "../../components/ui";
-import AnalysisTab from "../analysis/AnalysisTab";
+import { Badge, ErrorBox, Skeleton } from "../../components/ui";
 import DataExplorerTab from "../data-explorer/DataExplorerTab";
 import ExecutionsTab from "../executions/ExecutionsTab";
 import ReportsTab from "../reports/ReportsTab";
 import ConfigTab from "./ConfigTab";
 import OverviewTab from "./OverviewTab";
 
-const TABS = [
-  ["overview", "Overview"], ["configuration", "Configuration & Sources"], ["executions", "Executions"],
-  ["data", "Data Explorer"], ["analysis", "Analysis"], ["reports", "Reports"],
-] as const;
+const AnalysisTab = lazy(() => import("../analysis/AnalysisTab"));      // brings the chart library
+const TABS = ["overview", "configuration", "executions", "data", "analysis", "reports"] as const;
 
 export default function ProjectPage() {
+  const { t } = useTranslation();
   const { projectId = "" } = useParams();
   const [executionId, setExecutionId] = useState<string | undefined>();   // shared by the results tabs
   const { data, error } = useQuery({ queryKey: ["overview", projectId], queryFn: () => api.get<Overview>(`/api/projects/${projectId}/overview`) });
@@ -29,18 +28,18 @@ export default function ProjectPage() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{data.project.name}</h1>
           <Badge value={data.project.status} />
-          {data.config_version && <span className="text-sm text-slate-500">configuration v{data.config_version}</span>}
+          {data.config_version && <span className="text-sm text-muted-foreground">{t("project.config", { version: data.config_version })}</span>}
         </div>
       )}
-      <nav className="flex flex-wrap gap-1 border-b border-slate-200">
-        {TABS.map(([path, label]) => (
+      <nav aria-label={data?.project.name} className="flex gap-1 overflow-x-auto border-b border-border">
+        {TABS.map((path) => (
           <NavLink key={path} to={`/projects/${projectId}/${path}`} className={({ isActive }) =>
-            `-mb-px border-b-2 px-3 py-2 text-sm ${isActive ? "border-indigo-600 font-medium text-indigo-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
-            {label}
+            `-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${isActive ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            {t(`tabs.${path}`)}
           </NavLink>
         ))}
       </nav>
-      <Routes>
+      <Suspense fallback={<Skeleton className="h-64" />}><Routes>
         <Route index element={<Navigate to={`/projects/${projectId}/overview`} replace />} />
         <Route path="overview" element={<OverviewTab overview={data} projectId={projectId} />} />
         <Route path="configuration" element={<ConfigTab projectId={projectId} />} />
@@ -48,7 +47,7 @@ export default function ProjectPage() {
         <Route path="data" element={<DataExplorerTab {...shared} />} />
         <Route path="analysis" element={<AnalysisTab {...shared} />} />
         <Route path="reports" element={<ReportsTab {...shared} />} />
-      </Routes>
+      </Routes></Suspense>
     </div>
   );
 }

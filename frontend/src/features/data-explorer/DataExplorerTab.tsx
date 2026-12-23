@@ -1,6 +1,8 @@
 // Data Explorer: read-only raw and processed records + quality indicators (owner: M2, fields from M4).
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { Dialog } from "radix-ui";
 import { api, fetchBlob, type Page, type ProcessedRecord, type RawRecord } from "../../api/client";
 import { Badge, Button, Card, Empty, Input, Stat, Table, fmtNum } from "../../components/ui";
 import ExecutionPicker from "../executions/ExecutionPicker";
@@ -10,6 +12,7 @@ import type { TabProps } from "../projects/ProjectPage";
 type Quality = { raw_records: number; processed_records: number; duplicates_removed: number; completeness: Record<string, number>; warnings: string[] };
 
 export default function DataExplorerTab({ projectId, executionId, setExecutionId }: TabProps) {
+  const { t } = useTranslation();
   const list = useExecutions(projectId);
   const ex = pickExecution(list.data, executionId);
   const detail = useExecution(ex?.id);
@@ -30,7 +33,7 @@ export default function DataExplorerTab({ projectId, executionId, setExecutionId
     setShot(URL.createObjectURL(await fetchBlob(`/api/executions/${ex!.id}/evidence?key=${encodeURIComponent(key)}`)));
   }
 
-  if (!list.data?.length) return <Empty>Run an execution first.</Empty>;
+  if (!list.data?.length) return <Empty>{t("common.runFirst")}</Empty>;
   const q = detail.data?.quality as Quality | null | undefined;
 
   return (
@@ -38,50 +41,50 @@ export default function DataExplorerTab({ projectId, executionId, setExecutionId
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ExecutionPicker list={list.data} value={ex?.id} onChange={setExecutionId} />
         <div className="flex gap-1">
-          <Button variant={view === "processed" ? "primary" : "secondary"} onClick={() => setView("processed")}>Processed records</Button>
-          <Button variant={view === "raw" ? "primary" : "secondary"} onClick={() => setView("raw")}>Raw records</Button>
+          <Button variant={view === "processed" ? "primary" : "secondary"} onClick={() => setView("processed")}>{t("data.processed")}</Button>
+          <Button variant={view === "raw" ? "primary" : "secondary"} onClick={() => setView("raw")}>{t("data.raw")}</Button>
         </div>
       </div>
 
       {q && (
         <div className="grid gap-4 sm:grid-cols-4">
-          <Stat label="Raw records" value={q.raw_records} />
-          <Stat label="Processed" value={q.processed_records} sub={`${q.duplicates_removed} duplicates removed`} />
+          <Stat label={t("data.raw")} value={q.raw_records} />
+          <Stat label={t("data.processedShort")} value={q.processed_records} sub={t("data.duplicates", { count: q.duplicates_removed })} />
           {Object.entries(q.completeness).slice(0, 2).map(([k, v]) => (
-            <Stat key={k} label={`${k} filled`} value={`${Math.round(v * 100)}%`} />
+            <Stat key={k} label={t("data.filled", { field: k === "price" ? t("common.price") : k === "entity" ? t("data.entity") : k })} value={`${Math.round(v * 100)}%`} />
           ))}
         </div>
       )}
-      {q?.warnings.map((w) => <p key={w} className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-800">⚠ {w}</p>)}
+      {q?.warnings.map((w) => <p key={w} className="rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning">⚠ {w}</p>)}
 
       {view === "processed" ? (
-        <Card title={`Processed records (${processed.data?.total ?? 0})`} actions={<Input className="w-56" placeholder="Search text…" value={search} onChange={(e) => setSearch(e.target.value)} />}>
-          <Table head={["Competitor", "Entity", "Price", "Availability", "Language", "Attributes", "Source"]}>
+        <Card title={`${t("data.processed")} (${processed.data?.total ?? 0})`} actions={<Input className="w-56" placeholder={t("data.search")} aria-label={t("data.search")} value={search} onChange={(e) => setSearch(e.target.value)} />}>
+          <Table head={[t("common.competitor"), t("data.entity"), t("common.price"), t("data.availability"), t("data.language"), t("data.attributes"), t("common.source")]}>
             {processed.data?.items.map((p) => (
               <tr key={p.id}>
                 <td className="px-3 py-2">{p.competitor ?? "—"}</td>
                 <td className="px-3 py-2 font-medium">{p.entity}</td>
-                <td className="px-3 py-2 text-right">{p.price != null ? `${fmtNum(p.price)} ${p.currency ?? ""}` : p.record_type === "product_offer" ? <span className="text-red-600">missing</span> : "—"}</td>
+                <td className="px-3 py-2 text-end">{p.price != null ? `${fmtNum(p.price)} ${p.currency ?? ""}` : p.record_type === "product_offer" ? <span className="text-danger">{t("data.missing")}</span> : "—"}</td>
                 <td className="px-3 py-2"><Badge value={p.availability} /></td>
                 <td className="px-3 py-2">{p.language ?? "—"}</td>
-                <td className="px-3 py-2 text-xs text-slate-500">{Object.entries(p.attributes).map(([k, v]) => `${k}: ${v}`).join(" · ")}</td>
-                <td className="max-w-[14rem] truncate px-3 py-2 text-xs"><a className="text-indigo-600 hover:underline" href={p.source_url} target="_blank" rel="noreferrer">{p.source_url}</a></td>
+                <td className="px-3 py-2 text-xs text-muted-foreground">{Object.entries(p.attributes).map(([k, v]) => `${k}: ${v}`).join(" · ")}</td>
+                <td className="max-w-[14rem] truncate px-3 py-2 text-xs"><a className="text-primary hover:underline" href={p.source_url} target="_blank" rel="noreferrer">{p.source_url}</a></td>
               </tr>
             ))}
           </Table>
         </Card>
       ) : (
-        <Card title={`Raw records, exactly as collected (${raw.data?.total ?? 0})`}>
-          <Table head={["Competitor", "Type", "Fields", "Evidence", "Hash"]}>
+        <Card title={t("data.rawTitle", { count: raw.data?.total ?? 0 })}>
+          <Table head={[t("common.competitor"), t("common.type"), t("data.fields"), t("data.evidence"), t("data.hash")]}>
             {raw.data?.items.map((r) => (
               <tr key={r.id}>
                 <td className="px-3 py-2">{r.competitor ?? "—"}</td>
-                <td className="px-3 py-2">{r.record_type.replace(/_/g, " ")}</td>
-                <td className="px-3 py-2 font-mono text-xs">{Object.entries(r.fields).map(([k, v]) => <div key={k}><span className="text-slate-400">{k}:</span> {String(v ?? "")}</div>)}</td>
+                <td className="px-3 py-2">{t(`recordType.${r.record_type}`)}</td>
+                <td className="px-3 py-2 font-mono text-xs">{Object.entries(r.fields).map(([k, v]) => <div key={k}><span className="text-muted-foreground">{k}:</span> {String(v ?? "")}</div>)}</td>
                 <td className="px-3 py-2 text-xs">
-                  {r.screenshot_key && <button className="text-indigo-600 hover:underline" onClick={() => openEvidence(r.screenshot_key!)}>screenshot</button>}
+                  {r.screenshot_key && <button className="text-primary hover:underline" onClick={() => openEvidence(r.screenshot_key!)}>{t("data.screenshot")}</button>}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-500">{r.content_hash.slice(0, 8)}</td>
+                <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{r.content_hash.slice(0, 8)}</td>
               </tr>
             ))}
           </Table>
@@ -89,9 +92,16 @@ export default function DataExplorerTab({ projectId, executionId, setExecutionId
       )}
 
       {shot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={() => setShot(null)}>
-          <img src={shot} alt="Page screenshot taken by the headless browser" className="max-h-full max-w-5xl overflow-auto rounded-lg bg-white" />
-        </div>
+        <Dialog.Root open onOpenChange={() => { URL.revokeObjectURL(shot); setShot(null); }}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+            <Dialog.Content aria-describedby={undefined} className="fixed inset-6 z-50 mx-auto flex max-w-5xl flex-col gap-3 rounded-xl border bg-popover p-4">
+              <div className="flex items-center justify-between"><Dialog.Title className="text-sm font-medium">{t("data.screenshotAlt")}</Dialog.Title>
+                <Dialog.Close asChild><Button variant="secondary">{t("common.close")}</Button></Dialog.Close></div>
+              <div className="min-h-0 flex-1 overflow-auto"><img src={shot} alt={t("data.screenshotAlt")} className="w-full rounded-lg" /></div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
     </div>
   );

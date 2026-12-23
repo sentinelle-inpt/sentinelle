@@ -1,17 +1,18 @@
 // 5-step project creation wizard (owner: M2):
 // 1 General information · 2 Objectives · 3 Research configuration · 4 Data sources · 5 Review and launch
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, type ConfigSettings, type Execution, type Project, type SourceIn } from "../../api/client";
 import { Button, Card, ErrorBox, Field, Input, Select, Textarea } from "../../components/ui";
 
-const STEPS = ["General information", "Objectives", "Research configuration", "Data sources", "Review and launch"];
+const STEPS = [0, 1, 2, 3, 4];
 const MODULES = [
-  { id: "competitor_comparison", label: "Competitor comparison", required: true },
-  { id: "price_monitoring", label: "Price monitoring (changes since the previous execution)", required: false },
-  { id: "swot", label: "SWOT per competitor (derived from prices, catalogue, stock, news)", required: false },
-  { id: "trend_detection", label: "News trends (share of voice, rising topics; needs an RSS source)", required: false },
+  { id: "competitor_comparison", required: true },
+  { id: "price_monitoring", required: false },
+  { id: "swot", required: false },
+  { id: "trend_detection", required: false },
 ] as const;
 
 const EXAMPLE_SCHEMA = JSON.stringify({ baseSelector: "div.product", fields: [
@@ -22,6 +23,7 @@ const EXAMPLE_SCHEMA = JSON.stringify({ baseSelector: "div.product", fields: [
 const split = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 export default function WizardPage() {
+  const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
   const [step, setStep] = useState(0);
@@ -45,9 +47,9 @@ export default function WizardPage() {
     setError(null);
     let schema: Record<string, unknown> | null = null;
     if (draft.source_type !== "rss_feed" && draft.schema.trim()) {
-      try { schema = JSON.parse(draft.schema); } catch { setError({ message: "The extraction schema is not valid JSON." }); return; }
+      try { schema = JSON.parse(draft.schema); } catch { setError({ message: t("wizard.badJson") }); return; }
     }
-    if (!draft.name || !draft.url) { setError({ message: "A source needs a name and a URL." }); return; }
+    if (!draft.name || !draft.url) { setError({ message: t("wizard.needNameUrl") }); return; }
     setSources([...sources, { name: draft.name, url: draft.url, source_type: draft.source_type as SourceIn["source_type"],
       competitor: draft.competitor || null, extraction_schema: schema, wait_for: draft.wait_for || null }]);
     setDraft({ ...draft, name: "", url: "", competitor: "" });
@@ -73,85 +75,85 @@ export default function WizardPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">New project</h1>
-      <ol className="grid grid-cols-5 gap-2 text-xs">
+      <h1 className="text-2xl font-semibold">{t("projects.new")}</h1>
+      <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
         {STEPS.map((s, i) => (
-          <li key={s} className={`rounded-lg border px-2 py-2 ${i === step ? "border-indigo-500 bg-indigo-50 font-medium text-indigo-800" : i < step ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-500"}`}>
-            {i + 1}. {s}
+          <li key={s} aria-current={i === step ? "step" : undefined} className={`rounded-lg border px-2 py-2 ${i === step ? "border-primary bg-accent font-medium text-accent-foreground" : i < step ? "border-success/30 bg-success-soft text-success" : "border-border bg-card text-muted-foreground"}`}>
+            {i + 1}. {t(`wizard.step${s}`)}
           </li>
         ))}
       </ol>
 
-      <Card title={STEPS[step]}>
+      <Card title={t(`wizard.step${step}`)}>
         <div className="space-y-4">
           {step === 0 && <>
-            <Field label="Project name"><Input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} placeholder="Smartphones Morocco – competitor watch" /></Field>
-            <Field label="Description"><Textarea className="font-sans" rows={3} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} /></Field>
-            <Field label="Industry or market (optional)"><Input value={info.industry} onChange={(e) => setInfo({ ...info, industry: e.target.value })} /></Field>
+            <Field label={t("wizard.projectName")}><Input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} placeholder={t("wizard.namePlaceholder")} /></Field>
+            <Field label={t("wizard.description")}><Textarea className="font-sans" rows={3} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} /></Field>
+            <Field label={t("wizard.industry")}><Input value={info.industry} onChange={(e) => setInfo({ ...info, industry: e.target.value })} /></Field>
           </>}
           {step === 1 && <>
-            <Field label="Analytical objective" hint="What decision should this project help with?">
-              <Textarea className="font-sans" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Compare smartphone prices and availability across online retailers" />
+            <Field label={t("wizard.objective")} hint={t("wizard.objectiveHint")}>
+              <Textarea className="font-sans" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder={t("wizard.objectivePlaceholder")} />
             </Field>
             <div className="space-y-2">
-              <p className="text-sm font-medium text-slate-700">Analyses to run</p>
+              <p className="text-sm font-medium text-foreground">{t("wizard.modules")}</p>
               {MODULES.map((m) => (
                 <label key={m.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" disabled={m.required} checked={modules.includes(m.id)}
                     onChange={(e) => setModules(e.target.checked ? [...modules, m.id] : modules.filter((x) => x !== m.id))} />
-                  {m.label}{m.required && <span className="text-xs text-slate-400">(always on)</span>}
+                  <span>{t(`module.${m.id}`)}<span className="block text-xs text-muted-foreground">{t(`moduleHint.${m.id}`)}</span></span>{m.required && <span className="text-xs text-muted-foreground">{t("wizard.always")}</span>}
                 </label>
               ))}
             </div>
           </>}
           {step === 2 && <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Topics" hint="Comma separated"><Input value={research.topics} onChange={(e) => setResearch({ ...research, topics: e.target.value })} /></Field>
-            <Field label="Keywords" hint="Comma separated"><Input value={research.keywords} onChange={(e) => setResearch({ ...research, keywords: e.target.value })} /></Field>
-            <Field label="Geographic scope"><Input value={research.geography} onChange={(e) => setResearch({ ...research, geography: e.target.value })} placeholder="Morocco" /></Field>
-            <Field label="Language"><Select value={research.language} onChange={(e) => setResearch({ ...research, language: e.target.value })}><option value="fr">French</option><option value="en">English</option><option value="ar">Arabic</option></Select></Field>
-            <Field label="Currency of prices"><Input value={research.currency} onChange={(e) => setResearch({ ...research, currency: e.target.value })} /></Field>
+            <Field label={t("wizard.topics")} hint={t("wizard.comma")}><Input value={research.topics} onChange={(e) => setResearch({ ...research, topics: e.target.value })} /></Field>
+            <Field label={t("config.keywords")} hint={t("wizard.comma")}><Input value={research.keywords} onChange={(e) => setResearch({ ...research, keywords: e.target.value })} /></Field>
+            <Field label={t("wizard.geography")}><Input value={research.geography} onChange={(e) => setResearch({ ...research, geography: e.target.value })} placeholder={t("wizard.geographyPlaceholder")} /></Field>
+            <Field label={t("nav.language")}><Select value={research.language} onChange={(e) => setResearch({ ...research, language: e.target.value })}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></Select></Field>
+            <Field label={t("wizard.currency")}><Input value={research.currency} onChange={(e) => setResearch({ ...research, currency: e.target.value })} /></Field>
           </div>}
           {step === 3 && <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name"><Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-              <Field label="Competitor"><Input value={draft.competitor} onChange={(e) => setDraft({ ...draft, competitor: e.target.value })} /></Field>
-              <Field label="URL" hint="Public pages only. Private or internal addresses are refused."><Input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="https://…" /></Field>
-              <Field label="Type"><Select value={draft.source_type} onChange={(e) => setDraft({ ...draft, source_type: e.target.value })}>
-                <option value="static_page">Static page</option><option value="dynamic_page">JavaScript page</option>
-                <option value="api">JSON API</option><option value="rss_feed">RSS feed</option></Select></Field>
+              <Field label={t("common.name")}><Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+              <Field label={t("common.competitor")}><Input value={draft.competitor} onChange={(e) => setDraft({ ...draft, competitor: e.target.value })} /></Field>
+              <Field label={t("wizard.url")} hint={t("wizard.urlHint")}><Input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="https://…" /></Field>
+              <Field label={t("common.type")}><Select value={draft.source_type} onChange={(e) => setDraft({ ...draft, source_type: e.target.value })}>
+                <option value="static_page">{t("sourceType.static_page")}</option><option value="dynamic_page">{t("sourceType.dynamic_page")}</option>
+                <option value="api">{t("sourceType.api")}</option><option value="rss_feed">{t("sourceType.rss_feed")}</option></Select></Field>
             </div>
-            {draft.source_type === "dynamic_page" && <Field label="Wait for" hint='e.g. css:div.offer'><Input value={draft.wait_for} onChange={(e) => setDraft({ ...draft, wait_for: e.target.value })} /></Field>}
-            {draft.source_type !== "rss_feed" && <Field label="Extraction schema (JSON)" hint="Where each item sits on the page (baseSelector) and where each field sits inside it.">
-              <Textarea rows={7} value={draft.schema} onChange={(e) => setDraft({ ...draft, schema: e.target.value })} /></Field>}
-            <Button variant="secondary" onClick={addSource}>Add source</Button>
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {sources.length === 0 && <li className="p-3 text-sm text-slate-500">No source yet.</li>}
+            {draft.source_type === "dynamic_page" && <Field label={t("wizard.waitFor")} hint={t("wizard.waitHint")}><Input value={draft.wait_for} onChange={(e) => setDraft({ ...draft, wait_for: e.target.value })} /></Field>}
+            {draft.source_type !== "rss_feed" && <Field label={t("wizard.schema")} hint={t("wizard.schemaHint")}>
+              <Textarea dir="ltr" rows={7} value={draft.schema} onChange={(e) => setDraft({ ...draft, schema: e.target.value })} /></Field>}
+            <Button variant="secondary" onClick={addSource}>{t("wizard.addSource")}</Button>
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {sources.length === 0 && <li className="p-3 text-sm text-muted-foreground">{t("wizard.noSource")}</li>}
               {sources.map((s, i) => (
                 <li key={i} className="flex items-center justify-between p-3 text-sm">
-                  <span><b>{s.name}</b> <span className="text-slate-500">{s.source_type} · {s.url}</span></span>
-                  <Button variant="ghost" onClick={() => setSources(sources.filter((_, j) => j !== i))}>Remove</Button>
+                  <span><b>{s.name}</b> <span className="text-muted-foreground">{t(`sourceType.${s.source_type}`)} · <bdi>{s.url}</bdi></span></span>
+                  <Button variant="ghost" onClick={() => setSources(sources.filter((_, j) => j !== i))}>{t("common.remove")}</Button>
                 </li>
               ))}
             </ul>
           </>}
           {step === 4 && <dl className="grid grid-cols-3 gap-x-4 gap-y-2 text-sm">
-            <dt className="text-slate-500">Name</dt><dd className="col-span-2">{info.name}</dd>
-            <dt className="text-slate-500">Objective</dt><dd className="col-span-2">{objective || <span className="text-amber-700">missing: required before launching</span>}</dd>
-            <dt className="text-slate-500">Analyses</dt><dd className="col-span-2">{modules.join(", ")}</dd>
-            <dt className="text-slate-500">Scope</dt><dd className="col-span-2">{[research.geography, research.language, research.currency].filter(Boolean).join(" · ")}</dd>
-            <dt className="text-slate-500">Sources</dt><dd className="col-span-2">{sources.length} source(s)</dd>
+            <dt className="text-muted-foreground">{t("common.name")}</dt><dd className="col-span-2">{info.name}</dd>
+            <dt className="text-muted-foreground">{t("config.objective")}</dt><dd className="col-span-2">{objective || <span className="text-warning">{t("wizard.missing")}</span>}</dd>
+            <dt className="text-muted-foreground">{t("config.analyses")}</dt><dd className="col-span-2">{modules.map((m) => t(`module.${m}`)).join(", ")}</dd>
+            <dt className="text-muted-foreground">{t("config.scope")}</dt><dd className="col-span-2">{[research.geography, research.language, research.currency].filter(Boolean).join(" · ")}</dd>
+            <dt className="text-muted-foreground">{t("config.sources")}</dt><dd className="col-span-2">{t("wizard.sourceCount", { count: sources.length })}</dd>
           </dl>}
           <ErrorBox error={error} />
         </div>
       </Card>
 
       <div className="flex justify-between">
-        <Button variant="secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</Button>
+        <Button variant="secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>{t("common.back")}</Button>
         <div className="flex gap-2">
           {step === 4 ? <>
-            <Button variant="secondary" disabled={busy} onClick={() => save(false)}>Save as draft</Button>
-            <Button disabled={busy} onClick={() => save(true)}>Save and launch</Button>
-          </> : <Button disabled={!canNext} onClick={() => setStep(step + 1)}>Next</Button>}
+            <Button variant="secondary" disabled={busy} onClick={() => save(false)}>{t("wizard.draft")}</Button>
+            <Button disabled={busy} onClick={() => save(true)}>{t("wizard.launch")}</Button>
+          </> : <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t("common.next")}</Button>}
         </div>
       </div>
     </div>

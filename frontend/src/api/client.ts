@@ -16,6 +16,7 @@ export type RawRecord = S["RawRecordOut"];
 export type ProcessedRecord = S["ProcessedRecordOut"];
 export type AnalysisResult = S["AnalysisResultOut"];
 export type Report = S["ReportOut"];
+export type User = S["UserOut"];
 export type Page<T> = { total: number; items: T[] };
 
 const TOKEN_KEY = "sentinelle.token";
@@ -25,7 +26,7 @@ export const token = {
     try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
   },
   set(value: string | null) {
-    try { value ? localStorage.setItem(TOKEN_KEY, value) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ }
+    try { if (value) localStorage.setItem(TOKEN_KEY, value); else localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ }
   },
 };
 

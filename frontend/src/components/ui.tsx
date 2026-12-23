@@ -1,24 +1,38 @@
-// Shared UI primitives (owner: M2). Keep them small; every feature reuses them.
+// Shared UI primitives, in the shadcn/ui style: plain elements, design tokens, no raw colours.
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { useTranslation } from "react-i18next";
+import { cn } from "../lib/cn";
 
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+export { fmtDate, fmtNum, fmtPercent } from "../lib/format";
 
-export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost" }) {
-  const styles = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-indigo-300",
-    secondary: "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400",
-    danger: "bg-white text-red-600 border border-red-200 hover:bg-red-50",
-    ghost: "text-slate-600 hover:bg-slate-100",
-  }[variant];
-  return <button {...p} className={cx("inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed", styles, className)} />;
+export const buttonStyles = cva(
+  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  {
+    variants: {
+      variant: {
+        primary: "bg-primary text-primary-foreground hover:bg-primary/90",
+        secondary: "border border-input bg-card hover:bg-muted",
+        danger: "border border-danger/40 bg-card text-danger hover:bg-danger-soft",
+        ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
+      },
+      size: { md: "h-9 px-4", icon: "size-9" },
+    },
+    defaultVariants: { variant: "primary", size: "md" },
+  },
+);
+
+export function Button({ variant, size, className, type = "button", ...p }:
+  ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonStyles>) {
+  return <button type={type} {...p} className={cn(buttonStyles({ variant, size }), className)} />;
 }
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-xl border border-slate-200 bg-white p-5 shadow-sm", className)}>
+    <section className={cn("min-w-0 rounded-xl border bg-card p-5 shadow-xs", className)}>
       {(title || actions) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="text-base font-semibold text-slate-800">{title}</h2>}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          {title && <h2 className="text-base font-semibold">{title}</h2>}
           {actions}
         </div>
       )}
@@ -27,74 +41,79 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
   );
 }
 
-const STATUS: Record<string, string> = {
-  completed: "bg-emerald-100 text-emerald-800", succeeded: "bg-emerald-100 text-emerald-800",
-  partially_completed: "bg-amber-100 text-amber-800", partial: "bg-amber-100 text-amber-800",
-  running: "bg-blue-100 text-blue-800", pending: "bg-slate-100 text-slate-700",
-  failed: "bg-red-100 text-red-800", skipped: "bg-slate-200 text-slate-700", cancelled: "bg-slate-200 text-slate-700",
-  draft: "bg-slate-100 text-slate-700", active: "bg-indigo-100 text-indigo-800", archived: "bg-slate-200 text-slate-600",
-  in_stock: "bg-emerald-100 text-emerald-800", out_of_stock: "bg-red-100 text-red-800",
-  on_order: "bg-amber-100 text-amber-800", on_request: "bg-amber-100 text-amber-800",
-  rising: "bg-emerald-100 text-emerald-800", new: "bg-indigo-100 text-indigo-800", falling: "bg-red-100 text-red-800",
-  stable: "bg-slate-100 text-slate-700", baseline: "bg-slate-100 text-slate-700",
-  down: "bg-amber-100 text-amber-800", up: "bg-slate-200 text-slate-700", unchanged: "bg-slate-100 text-slate-600",
+const TONE = {
+  success: "bg-success-soft text-success", warning: "bg-warning-soft text-warning", danger: "bg-danger-soft text-danger",
+  info: "bg-info-soft text-info", accent: "bg-accent text-accent-foreground", neutral: "bg-muted text-muted-foreground",
+};
+const STATUS: Record<string, keyof typeof TONE> = {
+  completed: "success", succeeded: "success", in_stock: "success", rising: "success",
+  partially_completed: "warning", partial: "warning", on_order: "warning", on_request: "warning", down: "warning", currency_changed: "warning",
+  failed: "danger", out_of_stock: "danger", falling: "danger", running: "info", active: "accent", new: "accent",
 };
 
 export function Badge({ value }: { value?: string | null }) {
-  if (!value) return <span className="text-slate-400">—</span>;
-  return <span className={cx("inline-block rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS[value] ?? "bg-slate-100 text-slate-700")}>{value.replace(/_/g, " ")}</span>;
+  const { t } = useTranslation();
+  if (!value) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", TONE[STATUS[value] ?? "neutral"])}>
+      {t(`status.${value}`, { defaultValue: value.replace(/_/g, " ") })}
+    </span>
+  );
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}
     </label>
   );
 }
 
-const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
-export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, p.className)} />;
-export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, "font-mono", p.className)} />;
-export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, p.className)} />;
+const control = "w-full rounded-md border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground";
+export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cn(control, p.className)} />;
+export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cn(control, "font-mono", p.className)} />;
+export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cn(control, p.className)} />;
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
   const e = error as { message?: string; details?: string[] };
   return (
-    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+    <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
       <p className="font-medium">{e.message ?? String(error)}</p>
-      {e.details?.length ? <ul className="mt-1 list-disc pl-5">{e.details.map((d) => <li key={d}>{d}</li>)}</ul> : null}
+      {e.details?.length ? <ul className="mt-1 list-disc ps-5">{e.details.map((d) => <li key={d}>{d}</li>)}</ul> : null}
     </div>
   );
 }
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
+    <div className="rounded-xl border bg-card p-4 shadow-xs">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
+      {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
     </div>
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{children}</p>;
+  return <div className="rounded-xl border border-dashed border-input p-8 text-center text-sm text-muted-foreground">{children}</div>;
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("animate-pulse rounded-lg bg-muted", className)} />;
 }
 
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200">
-      <table className="min-w-full divide-y divide-slate-200 text-sm">
-        <thead className="bg-slate-50"><tr>{head.map((h, i) => <th key={i} className="px-3 py-2 text-left font-medium text-slate-600">{h}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-100 bg-white">{children}</tbody>
+    // Focusable so that keyboard users can scroll a wide table.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div className="overflow-x-auto rounded-lg border" tabIndex={0}>
+      <table className="min-w-full divide-y text-sm">
+        <thead className="bg-muted"><tr>{head.map((h, i) => <th key={i} scope="col" className="px-3 py-2 text-start font-medium text-muted-foreground">{h}</th>)}</tr></thead>
+        <tbody className="divide-y">{children}</tbody>
       </table>
     </div>
   );
 }
-
-export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleString() : "—");
-export const fmtNum = (n?: number | null) => (n == null ? "—" : n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }));

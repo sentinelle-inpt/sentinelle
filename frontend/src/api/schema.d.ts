@@ -938,7 +938,9 @@ export interface operations {
     me_api_auth_me_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -953,12 +955,23 @@ export interface operations {
                     "application/json": components["schemas"]["UserOut"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     list_projects_api_projects_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -973,12 +986,23 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectOut"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     create_project_api_projects_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1011,7 +1035,9 @@ export interface operations {
     read_project_api_projects__project_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1042,7 +1068,9 @@ export interface operations {
     delete_project_api_projects__project_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1071,7 +1099,9 @@ export interface operations {
     update_project_api_projects__project_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1106,7 +1136,9 @@ export interface operations {
     overview_api_projects__project_id__overview_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1137,7 +1169,9 @@ export interface operations {
     get_config_api_projects__project_id__config_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1168,7 +1202,9 @@ export interface operations {
     put_config_api_projects__project_id__config_put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1203,7 +1239,9 @@ export interface operations {
     config_history_api_projects__project_id__configs_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1234,7 +1272,9 @@ export interface operations {
     list_sources_api_projects__project_id__sources_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1265,7 +1305,9 @@ export interface operations {
     add_source_api_projects__project_id__sources_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1300,7 +1342,9 @@ export interface operations {
     delete_source_api_projects__project_id__sources__source_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 source_id: string;
                 project_id: string;
@@ -1330,7 +1374,9 @@ export interface operations {
     validate_project_api_projects__project_id__validate_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1361,7 +1407,9 @@ export interface operations {
     list_executions_api_projects__project_id__executions_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1392,7 +1440,9 @@ export interface operations {
     launch_api_projects__project_id__executions_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 project_id: string;
             };
@@ -1423,7 +1473,9 @@ export interface operations {
     detail_api_executions__execution_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };
@@ -1454,7 +1506,9 @@ export interface operations {
     cancel_api_executions__execution_id__cancel_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };
@@ -1489,7 +1543,9 @@ export interface operations {
                 offset?: number;
                 source_id?: string | null;
             };
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };
@@ -1524,7 +1580,9 @@ export interface operations {
                 offset?: number;
                 search?: string | null;
             };
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };
@@ -1555,7 +1613,9 @@ export interface operations {
     results_api_executions__execution_id__results_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };
@@ -1586,7 +1646,9 @@ export interface operations {
     reports_api_executions__execution_id__reports_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };
@@ -1617,7 +1679,9 @@ export interface operations {
     download_report_api_executions__execution_id__reports__report_id__download_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 report_id: string;
                 execution_id: string;
@@ -1651,7 +1715,9 @@ export interface operations {
             query: {
                 key: string;
             };
-            header?: never;
+            header?: {
+                "x-organisation-id"?: string | null;
+            };
             path: {
                 execution_id: string;
             };

@@ -1,13 +1,16 @@
 // Login and registration (owner: M2).
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { api, token } from "../../api/client";
+import { LanguageMenu, ThemeMenu } from "../../app/Shell";
 import { Button, ErrorBox, Field, Input } from "../../components/ui";
 
 export default function LoginPage() {
+  const { t } = useTranslation();
   const nav = useNavigate();
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("demo@sentinelle.ma");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -29,24 +32,25 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <main className="flex min-h-screen items-center justify-center p-6">
+      <div className="fixed end-4 top-4 flex"><LanguageMenu /><ThemeMenu /></div>
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-8 shadow-sm">
         <div>
           <h1 className="text-xl font-semibold">Sentinelle</h1>
-          <p className="text-sm text-slate-500">Competitive Intelligence platform</p>
+          <p className="text-sm text-muted-foreground">{t("login.tagline")}</p>
         </div>
-        {mode === "register" && <Field label="Full name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>}
-        <Field label="Email"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password" hint={mode === "register" ? "At least 8 characters" : undefined}>
-          <Input type="password" required minLength={mode === "register" ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
+        {mode === "register" && <Field label={t("login.fullName")}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>}
+        <Field label={t("login.email")}><Input type="email" autoComplete="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label={t("login.password")} hint={mode === "register" ? t("login.passwordHint") : undefined}>
+          <Input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} dir="ltr" required minLength={mode === "register" ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <ErrorBox error={error} />
-        <Button type="submit" disabled={busy} className="w-full justify-center">{mode === "login" ? "Log in" : "Create account"}</Button>
-        <button type="button" className="w-full text-center text-sm text-indigo-600 hover:underline"
+        <Button type="submit" disabled={busy} className="w-full justify-center">{mode === "login" ? t("login.submit") : t("login.create")}</Button>
+        <button type="button" className="w-full text-center text-sm text-primary hover:underline"
           onClick={() => setMode(mode === "login" ? "register" : "login")}>
-          {mode === "login" ? "No account? Register" : "Already registered? Log in"}
+          {mode === "login" ? t("login.toRegister") : t("login.toLogin")}
         </button>
       </form>
-    </div>
+    </main>
   );
 }

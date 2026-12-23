@@ -1,0 +1,65 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const EMAIL = "demo@sentinelle.ma", PASSWORD = "Demo2026!";
+
+async function login(page: Page, lang: string, theme: string) {
+  await page.addInitScript(([l, t]) => {
+    localStorage.setItem("sentinelle.language", l);
+    localStorage.setItem("sentinelle.theme", t);
+  }, [lang, theme]);
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill(EMAIL);
+  await page.locator('input[type="password"]').fill(PASSWORD);
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator("aside nav")).toBeVisible();
+}
+
+for (const [lang, dir, theme, projects] of [
+  ["en", "ltr", "light", "Projects"], ["fr", "ltr", "dark", "Projets"],
+  ["ar", "rtl", "light", "المشاريع"], ["ar", "rtl", "dark", "المشاريع"],
+]) {
+  test(`shell works and is accessible: ${lang}, ${theme}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await login(page, lang, theme);
+    await expect(page.locator("html")).toHaveAttribute("dir", dir);
+    expect(await page.locator("html").evaluate((e) => e.classList.contains("dark"))).toBe(theme === "dark");
+    const side = (await page.locator("aside").boundingBox())!;
+    expect(side.x > 300).toBe(dir === "rtl");                       // the sidebar moves to the right in Arabic
+    const scan = async (name: string) => {
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(violations.map((v) => `${name}: ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" ")}`)).toEqual([]);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(1);
+    };
+    await page.waitForLoadState("networkidle");
+    await scan("home");
+    await page.locator("aside").getByRole("link", { name: projects }).click();
+    await page.locator("main a", { hasText: "(demo)" }).first().click();
+    for (const tab of ["configuration", "executions", "data", "analysis", "reports"]) {
+      await page.locator(`main nav a[href$="/${tab}"]`).click();
+      await page.waitForLoadState("networkidle");
+      await scan(tab);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("command palette opens with the keyboard and finds a project", async ({ page }) => {
+  await login(page, "en", "light");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("smartphones");
+  await expect(page.getByRole("option", { name: /Smartphones/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
+});
+
+test("small screens use a menu drawer", async ({ page }) => {
+  await login(page, "en", "light");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
