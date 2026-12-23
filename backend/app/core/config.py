@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     demo_site_url: str = "http://demo-sites"
     ssrf_allow_hosts: str = ""
     allow_registration: bool = True
+    # Encrypts the API keys that users store. Losing it means entering those keys again.
+    credentials_key: str = Field(default="", repr=False)
+    search_api_key: str = Field(default="", alias="BRAVE_SEARCH_API_KEY", repr=False)     # empty: no web search
     agent_max_cost_usd: float = Field(default=1.0, ge=0)      # spending cap of a single agent run
 
     @field_validator("cors_origins", mode="before")
@@ -43,6 +46,8 @@ class Settings(BaseSettings):
         problems = []
         if any(w in self.jwt_secret for w in WEAK_SECRETS):
             problems.append("JWT_SECRET is a default or example value")
+        if len(self.credentials_key) < 32 or any(w in self.credentials_key for w in WEAK_SECRETS):
+            problems.append("CREDENTIALS_KEY is missing, short or an example value")
         if self.is_sqlite:
             problems.append("DATABASE_URL must be PostgreSQL")
         if self.celery_eager:

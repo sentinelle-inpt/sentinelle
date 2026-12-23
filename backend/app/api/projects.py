@@ -105,8 +105,15 @@ def list_sources(project: Project = Depends(get_project)):
     return project.sources
 
 
+def _not_a_file(body: SourceIn) -> None:
+    """A file is only added by uploading it, or a source could point at someone else's."""
+    if body.source_type == SourceType.FILE:
+        raise HTTPException(422, "Import the file instead.")
+
+
 @router.post("/projects/{project_id}/sources", response_model=SourceOut, status_code=201)
 def add_source(body: SourceIn, project: Project = Depends(get_project), db: Session = Depends(get_db)):
+    _not_a_file(body)
     try:
         validate_url(body.url)                        # SSRF check #1, at registration (DQ-03)
     except UnsafeURLError as e:
@@ -122,6 +129,9 @@ def update_source(source_id: UUID, body: SourceIn, project: Project = Depends(ge
     src = db.get(DataSource, source_id)
     if src is None or src.project_id != project.id:
         raise HTTPException(404, "Source not found")
+    if src.source_type == SourceType.FILE.value:
+        raise HTTPException(422, "An imported file cannot be edited: import it again.")
+    _not_a_file(body)
     try:
         validate_url(body.url)
     except UnsafeURLError as e:
@@ -147,9 +157,11 @@ def validation_errors(db: Session, project: Project) -> list[str]:
     cfg = latest_config(db, project)
     if cfg is None or not read_settings(cfg).objective.strip():
         errors.append("Define the project's objective.")
-    if not project.sources:
+    if not any(s.status == "active" for s in project.sources):
         errors.append("Add at least one source.")
     for s in project.sources:
+        if s.status != "active":
+            continue
         if s.source_type in (SourceType.STATIC_PAGE.value, SourceType.DYNAMIC_PAGE.value) and not s.extraction_schema:
             errors.append(f"Source '{s.name}' has no extraction schema (what to read on the page).")
     return errors

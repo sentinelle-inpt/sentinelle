@@ -66,3 +66,13 @@ def freeze_config(db: Session, project: Project) -> ProjectConfig:
         cfg.settings = data
     db.flush()
     return cfg
+
+
+def new_execution(db: Session, project: Project, trigger: str = "manual") -> Execution:
+    """Freeze the configuration and record the run. The caller starts it after its own commit."""
+    cfg = freeze_config(db, project)
+    ex = Execution(project_id=project.id, config_id=cfg.id, config_version=cfg.version, status="pending", trigger=trigger)
+    db.add(ex)
+    project.status = "active"
+    db.commit()
+    return ex

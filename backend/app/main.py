@@ -1,18 +1,36 @@
 """FastAPI application (owner: M1). Swagger UI: http://localhost:8000/docs"""
+import asyncio
+import contextlib
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import agents, auth, executions, fx, projects
+from .api import agents, auth, executions, fx, projects, sources
 from .core.config import settings
 from .core.db import check_database
+
+
+async def _tick() -> None:
+    from .scheduling import tick
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(tick)
+        except Exception:
+            logging.getLogger("sentinelle").exception("the schedule tick failed")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     check_database()
+    ticker = asyncio.create_task(_tick()) if settings.celery_eager else None      # no-Docker mode has no beat process
     yield
+    if ticker:
+        ticker.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await ticker
 
 
 app = FastAPI(title="Sentinelle API", version="2.0.0a0", lifespan=lifespan,
@@ -24,6 +42,7 @@ app.include_router(projects.router)
 app.include_router(executions.router)
 app.include_router(fx.router)
 app.include_router(agents.router)
+app.include_router(sources.router)
 
 
 @app.get("/api/health", tags=["health"])

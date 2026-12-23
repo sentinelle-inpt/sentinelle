@@ -128,6 +128,7 @@ class ExecutionOut(ORM):
     config_version: int
     status: str
     stage: str
+    trigger: str
     error: Optional[str]
     created_at: datetime
     started_at: Optional[datetime]

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from data_engine.acquisition import run_acquisition
+from data_engine.acquisition.extraction import Profile
 from data_engine.analytics import in_scope, run_analyses
 from data_engine.common.storage import get_storage
 from data_engine.processing import process_records
@@ -30,9 +31,11 @@ from sentinelle_contracts import (AnalysisResult as AnalysisResultModel, Extract
 from .configs import read_settings
 from .core.db import SessionLocal
 from .core.tenancy import set_tenant
+from .credentials import unlocked
 from .fx import fx_table
 from .models import (AnalysisResult, Collection, DataRecord, DataSource, Entity, Execution, Observation, ProcessedRecord,
                      Project, ProjectConfig, Report, Task)
+from .sources import note_changes, propose_new_rules
 from .worker import celery_app
 
 log = logging.getLogger("sentinelle.pipeline")
@@ -131,14 +134,18 @@ def acquire(execution_id: str, organisation_id: str) -> str:
             specs = [s for s in cfg.sources or [] if s.source_id in existing]     # a deleted source is not collected
             out = run_acquisition(specs, execution_id=ex.id, project_id=ex.project_id,
                                   config_version=ex.config_version, storage=get_storage(),
-                                  objective=cfg.objective, max_items=cfg.collection.max_items_per_source)
+                                  objective=cfg.objective, max_items=cfg.collection.max_items_per_source,
+                                  credentials=unlocked(db))
             collections: dict[UUID, Collection] = {}
             for t in out.tasks:
                 db.add(Task(execution_id=ex.id, source_id=t.source_id, source_name=t.source_name,
                             task_type="acquisition", status=t.status.value, connector=t.connector,
                             records=t.records, error=t.error, notes=t.notes,
                             started_at=t.started_at, finished_at=t.finished_at))
-                col = Collection(execution_id=ex.id, source_id=t.source_id, status=t.status.value)
+                mine = [r for r in out.records if r.source_id == t.source_id]
+                col = Collection(execution_id=ex.id, source_id=t.source_id, status=t.status.value,
+                                 profile=vars(Profile.of([r.fields for r in mine])) if t.status.value in ("succeeded", "partial") else None,
+                                 screenshot_key=next((r.screenshot_key for r in mine if r.screenshot_key), None))
                 db.add(col)
                 collections[t.source_id] = col
             db.flush()
@@ -149,7 +156,9 @@ def acquire(execution_id: str, organisation_id: str) -> str:
                                   raw_storage_key=r.raw_storage_key, screenshot_key=r.screenshot_key,
                                   content_hash=r.content_hash, collected_at=r.collected_at))
             ex.log = [*(ex.log or []), *out.log, f"{_now():%H:%M:%S} acquisition: {len(out.records)} records"]
+            drifted = note_changes(db, ex, collections, {s.source_id: s for s in specs})
             db.commit()
+            propose_new_rules(db, ex.project_id, drifted)
         return execution_id
     except Cancelled:
         raise

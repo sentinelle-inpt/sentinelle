@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..configs import freeze_config
+from ..configs import new_execution
 from ..core.config import settings
 from ..core.db import get_db
 from ..models import (AnalysisResult, DataRecord, Execution, Project, ProcessedRecord, Report)
@@ -26,11 +26,7 @@ def launch(background: BackgroundTasks, project: Project = Depends(get_project),
     errors = validation_errors(db, project)                     # R-06: validate before launching
     if errors:
         raise HTTPException(422, {"message": "The project is not ready to run", "errors": errors})
-    cfg = freeze_config(db, project)
-    ex = Execution(project_id=project.id, config_id=cfg.id, config_version=cfg.version, status="pending")
-    db.add(ex)
-    project.status = "active"
-    db.commit()
+    ex = new_execution(db, project)
     from ..pipeline import start_execution                     # imported late: keeps Celery optional for tests
     if settings.celery_eager:
         background.add_task(start_execution, ex.id, ex.organisation_id)            # no Redis: run after the response is sent

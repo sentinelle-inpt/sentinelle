@@ -126,6 +126,7 @@ class Execution(TenantOwned, Base):
     stage: Mapped[str] = mapped_column(String(30), default="queued")
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     log: Mapped[list[str]] = mapped_column(JSON, default=list)
+    trigger: Mapped[str] = mapped_column(String(12), default="manual", server_default="manual")    # manual schedule
     quality: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -155,6 +156,8 @@ class Collection(TenantOwned, Base):
     execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
     source_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True)
     status: Mapped[str] = mapped_column(String(20))
+    profile: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)      # what was found, to notice changes
+    screenshot_key: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
 
 class DataRecord(TenantOwned, Base):
@@ -341,3 +344,65 @@ class PlanSuggestion(TenantOwned, Base):
     reason: Mapped[str] = mapped_column(Text, default="")
     confidence: Mapped[str] = mapped_column(String(10), default="medium")
     status: Mapped[str] = mapped_column(String(12), default="proposed")    # proposed accepted edited rejected added
+
+
+# --------------------------------------------------------------------------- sources: proposals, schedule, changes, keys
+class SourceProposal(TenantOwned, Base):
+    """An address the Scout found. It is never collected: approving it creates a DataSource."""
+    __tablename__ = "source_proposals"
+    __table_args__ = (UniqueConstraint("project_id", "url"),)
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    run_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True)
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True)
+    name: Mapped[str] = mapped_column(String(160))
+    url: Mapped[str] = mapped_column(String(1000))
+    source_type: Mapped[str] = mapped_column(String(20))
+    competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    country: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    confidence: Mapped[str] = mapped_column(String(10), default="medium")
+    robots: Mapped[str] = mapped_column(String(10))                         # allowed blocked unsafe
+    reachable: Mapped[bool] = mapped_column(default=False)
+    note: Mapped[str] = mapped_column(Text, default="")
+    title: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(12), default="proposed")     # proposed approved rejected
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Schedule(TenantOwned, Base):
+    """When a project collects again. `next_run_at` is also the lock: whoever moves it owns the slot."""
+    __tablename__ = "schedules"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True)
+    spec: Mapped[dict[str, Any]] = mapped_column(JSON)
+    timezone: Mapped[str] = mapped_column(String(60), default="UTC")
+    enabled: Mapped[bool] = mapped_column(default=False)
+    next_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_result: Mapped[str] = mapped_column(Text, default="")
+
+
+class PageChange(TenantOwned, Base):
+    """The items of a source changed (content), or the page no longer fits its rules (drift)."""
+    __tablename__ = "page_changes"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_sources.id", ondelete="CASCADE"), index=True)
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(10))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    visual_change: Mapped[Optional[float]] = mapped_column(Float, nullable=True)      # share of the screenshot, 0..1
+    resolved: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Credential(TenantOwned, Base):
+    """A key for an official API: encrypted, and only ever sent to one host."""
+    __tablename__ = "credentials"
+    __table_args__ = (UniqueConstraint("organisation_id", "name"),)
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(40))
+    host: Mapped[str] = mapped_column(String(255))
+    secret: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
