@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelle-backend"
+version = "1.0.0"
+description = "FastAPI backend + Celery orchestration (owner: M1)."
+requires-python = ">=3.11"
+dependencies = [
+  "sentinelle-contracts", "sentinelle-data-engine",
+  "fastapi>=0.115", "uvicorn[standard]>=0.30", "sqlalchemy>=2.0", "psycopg[binary]>=3.2",
+  "pyjwt>=2.9", "bcrypt>=4.2", "email-validator>=2.2", "python-multipart>=0.0.9",
+  "celery[redis]>=5.4", "alembic>=1.13",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+markers = ["browser: needs a headless browser (Playwright/Chromium)"]
