@@ -1,0 +1,16 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>AtlasMobile — Offres</title>
+<style>body{font-family:system-ui;margin:24px;background:#101828;color:#eee}.offer{border:1px solid #334;border-radius:8px;padding:12px;margin:8px 0}
+.offer b{color:#fbbf24}</style></head>
+<body><h1>AtlasMobile <small>(fictional, JavaScript-rendered page)</small></h1>
+<p id="loading">Chargement des offres…</p><div id="offers"></div>
+<script>
+// Products arrive only after JS runs: a plain HTTP fetch would see an EMPTY page.
+setTimeout(async () => {
+  const data = await (await fetch('/products.json')).json();
+  document.getElementById('loading').remove();
+  document.getElementById('offers').innerHTML = data.map(p =>
+    `<div class="offer" data-sku="${p.sku}"><span class="name">${p.name}</span> —
+     <b class="amount">${p.price} MAD</b> <span class="cap">${p.storage}</span>
+     <em class="availability">${p.stock}</em></div>`).join('');
+}, 800);
+</script></body></html>

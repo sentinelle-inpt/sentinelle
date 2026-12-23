@@ -1,0 +1,203 @@
+"""Acquisition multi-agent workflow (owner: M3), orchestrated with LangGraph.
+
+    START -> Planner -> Safety Guard -> Collector -> Validator -> Handoff -> END
+                                          ^              |
+                                          +--- retry ----+   (failed page -> other browser connector)
+
+Input : list[SourceSpec] + execution context        (sentinelle_contracts)
+Output: AcquisitionOutput(tasks, records, log)       (sentinelle_contracts)
+No database access here: the backend persists the output (keeps this module testable offline).
+"""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+from typing import Any, TypedDict
+from uuid import UUID
+
+from langgraph.graph import END, START, StateGraph
+
+from sentinelle_contracts import (AcquisitionOutput, ExtractedRecord, RecordType, SourceSpec,
+                                  SourceType, TaskOutcome, TaskStatus, UnsafeURLError, validate_url)
+
+from ..common.storage import Storage
+from . import llm
+from .connectors.api_connector import ApiConnector
+from .connectors.crawl4ai_connector import Crawl4AIConnector
+from .connectors.playwright_connector import PlaywrightConnector
+from .connectors.rss_connector import RssConnector
+from .safety import DomainRateLimiter, RobotsCache
+
+MAX_ATTEMPTS = 2
+CONCURRENCY = 3
+CONNECTOR_FOR = {SourceType.STATIC_PAGE: "crawl4ai", SourceType.DYNAMIC_PAGE: "crawl4ai",
+                 SourceType.API: "api", SourceType.RSS_FEED: "rss"}
+FALLBACK = {"crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss"}
+RECORD_TYPE = {"rss": RecordType.NEWS_ARTICLE, "api": RecordType.API_ITEM}
+SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml")}
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Job(TypedDict):
+    spec: SourceSpec
+    outcome: TaskOutcome
+    attempts: int
+
+
+class State(TypedDict, total=False):
+    ctx: dict[str, Any]
+    jobs: list[Job]
+    records: list[ExtractedRecord]
+    log: list[str]
+
+
+def build_graph(storage: Storage):
+    connectors = {"crawl4ai": Crawl4AIConnector(), "playwright": PlaywrightConnector(),
+                  "api": ApiConnector(), "rss": RssConnector()}
+    robots, limiter = RobotsCache(), DomainRateLimiter()
+
+    def log(state: State, agent: str, msg: str) -> None:
+        state["log"].append(f"[{agent}] {msg}")
+
+    async def planner(state: State) -> State:
+        jobs: list[Job] = []
+        for spec in state["ctx"]["sources"]:
+            connector = CONNECTOR_FOR[spec.source_type]
+            if spec.source_type == SourceType.DYNAMIC_PAGE and not spec.wait_for:
+                spec = spec.model_copy(update={"wait_for": "css:body"})
+            outcome = TaskOutcome(source_id=spec.source_id, source_name=spec.name,
+                                  status=TaskStatus.PENDING, connector=connector)
+            if spec.extraction_schema is None and connector == "crawl4ai" and llm.llm_config():
+                try:
+                    probe = await connectors["crawl4ai"].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
+                    schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
+                                                     f"{state['ctx']['objective']}. Extract every item card.")
+                    spec = spec.model_copy(update={"extraction_schema": schema})
+                    outcome.notes.append("extraction schema written by the LLM")
+                except Exception as e:  # never stop the run for an optional feature
+                    outcome.notes.append(f"LLM schema generation failed: {e}")
+            log(state, "planner", f"{spec.name}: {spec.source_type.value} -> {connector}")
+            jobs.append(Job(spec=spec, outcome=outcome, attempts=0))
+        return {"jobs": jobs, "log": state["log"]}
+
+    async def guard(state: State) -> State:
+        for job in state["jobs"]:
+            spec, out = job["spec"], job["outcome"]
+            try:
+                validate_url(spec.url)
+            except UnsafeURLError as e:
+                out.status, out.error = TaskStatus.SKIPPED, f"blocked by SSRF policy: {e}"
+                log(state, "guard", f"BLOCKED {spec.url}: {e}")
+                continue
+            if spec.source_type != SourceType.API and not await robots.can_fetch(spec.url):
+                out.status, out.error = TaskStatus.SKIPPED, "disallowed by robots.txt"
+                log(state, "guard", f"SKIPPED {spec.url}: robots.txt")
+                continue
+            log(state, "guard", f"allowed {spec.url}")
+        return {"jobs": state["jobs"], "log": state["log"]}
+
+    async def collector(state: State) -> State:
+        ctx, records = state["ctx"], state["records"]
+        sem = asyncio.Semaphore(CONCURRENCY)
+
+        async def run(job: Job) -> None:
+            spec, out = job["spec"], job["outcome"]
+            async with sem:
+                await limiter.wait(spec.url)
+                out.status, out.started_at = TaskStatus.RUNNING, _now()
+                job["attempts"] += 1
+                res = await connectors[out.connector].fetch(
+                    spec.url, extraction_schema=spec.extraction_schema, wait_for=spec.wait_for)
+                out.finished_at = _now()
+                if not res.ok:
+                    out.status, out.error = TaskStatus.FAILED, (res.error or "fetch failed")[:500]
+                    log(state, "collector", f"{spec.name}: FAILED via {out.connector}")
+                    return
+                base = f"raw/{ctx['execution_id']}/{spec.source_id}"
+                ext, ctype = SNAPSHOT_EXT.get(out.connector, ("html", "text/html"))
+                raw_key = storage.put(f"{base}/snapshot.{ext}", res.html.encode("utf-8"), ctype)
+                shot_key = storage.put(f"{base}/screenshot.png", res.screenshot_png, "image/png") \
+                    if res.screenshot_png else None
+                items = res.items[: ctx["max_items"]]
+                for item in items:
+                    records.append(ExtractedRecord(
+                        execution_id=ctx["execution_id"], project_id=ctx["project_id"],
+                        config_version=ctx["config_version"], source_id=spec.source_id,
+                        source_url=spec.url, competitor=spec.competitor,
+                        record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
+                        fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
+                out.status, out.error, out.records = TaskStatus.SUCCEEDED, None, len(items)
+                log(state, "collector", f"{spec.name}: HTTP {res.status_code}, {len(items)} items via {out.connector}")
+
+        await asyncio.gather(*(run(j) for j in state["jobs"] if j["outcome"].status == TaskStatus.PENDING))
+        return {"jobs": state["jobs"], "records": records, "log": state["log"]}
+
+    async def validator(state: State) -> State:
+        for job in state["jobs"]:
+            spec, out = job["spec"], job["outcome"]
+            if out.status == TaskStatus.FAILED and job["attempts"] < MAX_ATTEMPTS \
+                    and FALLBACK[out.connector] != out.connector:
+                out.connector, out.status = FALLBACK[out.connector], TaskStatus.PENDING
+                out.notes.append(f"retried with connector '{out.connector}'")
+                log(state, "validator", f"{spec.name}: retry with {out.connector}")
+                continue
+            if out.status != TaskStatus.SUCCEEDED:
+                continue
+            rows = [r for r in state["records"] if r.source_id == spec.source_id]
+            if not rows:
+                out.status = TaskStatus.PARTIAL
+                out.notes.append("page fetched but 0 items extracted: check the extraction schema")
+            else:
+                missing = sum(1 for r in rows for v in r.fields.values() if v in (None, ""))
+                if missing:
+                    out.status = TaskStatus.PARTIAL
+                    out.notes.append(f"{missing} of {sum(len(r.fields) for r in rows)} values missing on the page")
+            log(state, "validator", f"{spec.name}: {out.status.value} ({len(rows)} records)")
+        return {"jobs": state["jobs"], "log": state["log"]}
+
+    def route(state: State) -> str:
+        return "collector" if any(j["outcome"].status == TaskStatus.PENDING for j in state["jobs"]) else "handoff"
+
+    async def handoff(state: State) -> State:
+        seen, unique = set(), []
+        for r in state["records"]:
+            if (r.source_id, r.content_hash) not in seen:
+                seen.add((r.source_id, r.content_hash))
+                unique.append(r)
+        for c in connectors.values():
+            await c.close()
+        log(state, "handoff", f"{len(unique)} records handed to processing")
+        return {"records": unique, "log": state["log"]}
+
+    g = StateGraph(State)
+    for name, fn in [("planner", planner), ("guard", guard), ("collector", collector),
+                     ("validator", validator), ("handoff", handoff)]:
+        g.add_node(name, fn)
+    g.add_edge(START, "planner")
+    g.add_edge("planner", "guard")
+    g.add_edge("guard", "collector")
+    g.add_edge("collector", "validator")
+    g.add_conditional_edges("validator", route, {"collector": "collector", "handoff": "handoff"})
+    g.add_edge("handoff", END)
+    return g.compile()
+
+
+async def run_acquisition_async(sources: list[SourceSpec], *, execution_id: UUID, project_id: UUID,
+                                config_version: int, storage: Storage, objective: str = "",
+                                max_items: int = 200) -> AcquisitionOutput:
+    graph = build_graph(storage)
+    final = await graph.ainvoke({
+        "ctx": {"sources": sources, "execution_id": execution_id, "project_id": project_id,
+                "config_version": config_version, "objective": objective, "max_items": max_items},
+        "jobs": [], "records": [], "log": [],
+    })
+    return AcquisitionOutput(tasks=[j["outcome"] for j in final["jobs"]],
+                             records=final["records"], log=final["log"])
+
+
+def run_acquisition(sources: list[SourceSpec], **kwargs) -> AcquisitionOutput:
+    """Synchronous entry point used by the Celery worker."""
+    return asyncio.run(run_acquisition_async(sources, **kwargs))

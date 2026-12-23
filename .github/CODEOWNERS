@@ -1,0 +1,36 @@
+# Each folder has an owner who must approve changes to it (see TEAM.md).
+# Replace the <...> placeholders with the real GitHub usernames before turning on "Require review from Code Owners".
+
+# M1 Hanaa Daoudi: backend, project management, infrastructure, CI (default owner)
+*                                            @hanaadaoudiamoa
+/contracts/                                  @hanaadaoudiamoa @moratodotcom-ux @<hibattullah> @<houdaifa> @<yahya>
+/backend/                                    @hanaadaoudiamoa
+/docker-compose.yml                          @hanaadaoudiamoa
+/infrastructure/docker/                      @hanaadaoudiamoa
+/.github/                                    @hanaadaoudiamoa
+
+# M2 Boudli Mohammed: frontend and UX
+/frontend/                                   @<boudli>
+
+# M3 Morad Elhaimar: acquisition
+/data-engine/data_engine/acquisition/        @moratodotcom-ux
+/data-engine/mcp_server.py                   @moratodotcom-ux
+/data-engine/tests/test_acquisition.py       @moratodotcom-ux
+/infrastructure/demo-sites/                  @moratodotcom-ux
+
+# M4 Hibattullah: data processing and storage
+/data-engine/data_engine/processing/         @<hibattullah>
+/data-engine/data_engine/common/             @<hibattullah>
+/data-engine/tests/test_processing.py        @<hibattullah>
+
+# M5 Houdaifa: competitive intelligence and analytics
+/data-engine/data_engine/analytics/          @<houdaifa>
+/data-engine/tests/test_analytics.py         @<houdaifa>
+
+# M6 Yahya Jada: reporting, visualization, integration
+/data-engine/data_engine/reporting/          @<yahya>
+/data-engine/tests/test_reporting.py         @<yahya>
+/frontend/src/features/analysis/             @<yahya> @<boudli>
+/frontend/src/features/reports/              @<yahya> @<boudli>
+/backend/tests/test_e2e.py                   @<yahya>
+/docs/demo-script.md                         @<yahya>

@@ -1,0 +1,5 @@
+# Same line endings for everyone (Windows + Docker/Linux): avoids fake "whole file changed" diffs
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.pdf binary
