@@ -31,6 +31,14 @@ export type DocumentFile = S["DocumentOut"];
 export type Conversation = S["ConversationOut"];
 export type ConversationDetail = S["ConversationDetail"];
 export type ChatMessage = S["MessageOut"];
+export type Vocabulary = S["Vocabulary"];
+export type SemanticQuery = S["SemanticQuery"];
+export type Widget = S["Widget"];
+export type QueryResult = S["Result"];
+export type SourceRow = S["SourceRow"];
+export type Dashboard = S["DashboardOut"];
+export type DashboardDetail = S["DashboardDetail"];
+export type DataAnswer = S["DataAnswer"];
 export type Page<T> = { total: number; items: T[] };
 
 const TOKEN_KEY = "sentinelle.token";

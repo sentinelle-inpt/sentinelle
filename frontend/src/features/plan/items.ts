@@ -11,7 +11,7 @@ export const KINDS = ["scope", "competitor", "entity_type", "source", "news_quer
 export const AGGREGATIONS = ["avg", "min", "max", "median", "count", "latest"];
 export const DIMENSIONS = ["competitor", "entity", "variant", "country", "day", "week", "month"];
 export const ATTRIBUTE_TYPES = ["string", "number", "quantity", "money", "date", "boolean", "text"];
-const MODULES = ["competitor_comparison", "price_monitoring", "swot", "trend_detection"];
+export const MODULES = ["competitor_comparison", "price_monitoring", "price_index", "promotions", "assortment", "swot", "trend_detection", "sentiment", "anomalies", "forecast", "battlecards", "briefing"];
 
 export type FieldSpec = {
   name: string; type: "text" | "number" | "list" | "select" | "metric";

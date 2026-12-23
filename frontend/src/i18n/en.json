@@ -91,7 +91,8 @@
     "analysis": "Analysis",
     "reports": "Reports",
     "collection": "Collection",
-    "documents": "Documents"
+    "documents": "Documents",
+    "dashboards": "Dashboards"
   },
   "overview": {
     "sources": "Sources",
@@ -175,7 +176,10 @@
     "current": "Current",
     "change": "Change",
     "baseline": "Baseline recorded. Run the project again to see price changes.",
-    "limitations": "Limitations"
+    "limitations": "Limitations",
+    "choose": "Choose the analyses",
+    "chooseHint": "They apply from the next run.",
+    "noRows": "Nothing found."
   },
   "confidence": {
     "high": "high",
@@ -257,13 +261,29 @@
     "competitor_comparison": "Competitor comparison",
     "price_monitoring": "Price monitoring",
     "swot": "SWOT per competitor",
-    "trend_detection": "News trends"
+    "trend_detection": "News trends",
+    "price_index": "Price level by country",
+    "promotions": "Promotions",
+    "assortment": "Assortment gaps",
+    "sentiment": "Tone of the news (AI)",
+    "anomalies": "Unusual prices",
+    "forecast": "Price forecast",
+    "battlecards": "Battlecards",
+    "briefing": "Briefing"
   },
   "moduleHint": {
     "competitor_comparison": "Prices side by side, cheapest seller and gap",
     "price_monitoring": "Changes since the previous run",
     "swot": "From prices, catalogue, stock and news",
-    "trend_detection": "Share of voice and rising topics; needs an RSS source"
+    "trend_detection": "Share of voice and rising topics; needs an RSS source",
+    "price_index": "100 = average of all competitors for the same items",
+    "promotions": "Old prices shown on the page, or a clear drop",
+    "assortment": "What others sell and a competitor does not",
+    "sentiment": "Positive or negative news; needs the AI and an RSS source",
+    "anomalies": "Prices far from their own history; needs 6 days",
+    "forecast": "Up to 14 days, with a range; needs 8 days of prices",
+    "battlecards": "One card per competitor for sales teams",
+    "briefing": "The few points that matter most"
   },
   "sourceType": {
     "static_page": "Static page",
@@ -417,7 +437,9 @@
     "line": "Line",
     "bar": "Bars",
     "heatmap": "Heat map",
-    "table": "Table"
+    "table": "Table",
+    "kpi": "Key figure",
+    "text": "Text"
   },
   "frequency": {
     "hourly": "Every hour",
@@ -432,7 +454,8 @@
   "agent": {
     "planner": "Planner",
     "scout": "Source Scout",
-    "extractor": "Rule writer"
+    "extractor": "Rule writer",
+    "designer": "Dashboard Designer"
   },
   "agentStep": {
     "propose": "Write a proposal",
@@ -447,7 +470,8 @@
     "approve": "Apply your decision",
     "read_page": "Open the page",
     "try_rules": "Try the rules",
-    "extract": "Call the model"
+    "extract": "Call the model",
+    "catalogue": "Read the names of measures and competitors"
   },
   "stepKind": {
     "step": "Step",
@@ -539,5 +563,96 @@
     "iban": "bank accounts",
     "card": "payment cards",
     "national_id": "national identity numbers"
+  },
+  "col": {
+    "country": "Country",
+    "competitor": "Competitor",
+    "index": "Index",
+    "items": "Items",
+    "item": "Item",
+    "entity": "Item",
+    "variant": "Variant",
+    "kind": "Kind",
+    "price": "Price",
+    "usual_price": "Usual price",
+    "currency": "Currency",
+    "discount_pct": "Discount",
+    "sold_by": "Sold by",
+    "missing_at": "Missing at",
+    "articles": "Articles",
+    "positive": "Positive",
+    "neutral": "Neutral",
+    "negative": "Negative",
+    "score": "Score",
+    "tone": "Tone",
+    "value": "Value",
+    "usual": "Usual",
+    "change_pct": "Change",
+    "current": "Now",
+    "day": "Day",
+    "week": "Week of",
+    "month": "Month",
+    "days_ahead": "Days ahead",
+    "forecast": "Forecast",
+    "low": "Low",
+    "high": "High",
+    "method": "Method",
+    "based_on_days": "Days used",
+    "reason": "Why no forecast",
+    "n": "Offers",
+    "observed_at": "Seen on",
+    "source": "Source"
+  },
+  "card": {
+    "cheapest": "cheapest on {{count}} of {{total}}",
+    "moves": "Price changes",
+    "promotions": "Promotions",
+    "missing": "Does not sell",
+    "strengths": "Strengths",
+    "weaknesses": "Weaknesses"
+  },
+  "dash": {
+    "none": "No dashboard yet. Create one from this project's settings, or describe what you want to follow.",
+    "create": "Create a dashboard",
+    "choose": "Dashboard",
+    "design": "Design with AI",
+    "request": "What do you want to follow?",
+    "askTitle": "Ask your data",
+    "askHint": "The AI chooses the chart; the figures come from your data.",
+    "designing": "Designing…",
+    "leftOut": "Left out: {{items}}",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete dashboard",
+    "addToDashboard": "Add to the dashboard",
+    "add": "Add a widget",
+    "version": "version {{n}}",
+    "title": "Title",
+    "type": "Type",
+    "metric": "Measure",
+    "by": "Split by",
+    "then": "Then by",
+    "nothing": "—",
+    "text": "Text",
+    "wide": "Full width",
+    "lastDays": "Last days (empty: all)",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "dragHint": "Drag a card to move it, or use its arrows.",
+    "details": "Data and sources",
+    "query": "Query",
+    "behind": "Latest measurements behind this chart",
+    "noData": "No data for this choice.",
+    "more": "{{count}} more in “Data and sources”.",
+    "offers_one": "{{count}} offer",
+    "offers_other": "{{count}} offers",
+    "all": "All",
+    "period": "Period",
+    "lastN": "Last {{n}} days",
+    "asSet": "As set in each chart",
+    "notStated": "not stated",
+    "availability": "In stock",
+    "calculation": "Calculation"
   }
 }

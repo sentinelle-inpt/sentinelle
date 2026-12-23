@@ -7,6 +7,8 @@ import { Badge, Card, Empty, Stat, Table, fmtNum, fmtPercent } from "../../compo
 import ExecutionPicker from "../executions/ExecutionPicker";
 import { pickExecution, useExecutions } from "../executions/useExecutions";
 import type { TabProps } from "../projects/ProjectPage";
+import ChooseAnalyses from "./ChooseAnalyses";
+import MoreAnalyses, { Briefing } from "./MoreAnalyses";
 import SwotSection, { type SwotRow } from "./SwotSection";
 import TrendsSection, { type Share, type TrendRow } from "./TrendsSection";
 
@@ -15,8 +17,7 @@ type Profile = { competitor: string; offers: number; cheapest_on: number; avg_pr
 type Finding = { title: string; detail: string; confidence: string; evidence: { source_url: string; raw_record_id: string }[] };
 type Payload = { summary: string; table: Row[]; secondary_table: Profile[]; findings: Finding[]; limitations: string[]; method_version: string };
 
-// Mid tones that stay readable on both the light and the dark card.
-const COLORS = ["#6366f1", "#0e9fb5", "#d97706", "#db2777", "#16a34a", "#8b5cf6"];
+const COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--chart-${n})`);
 
 const AXIS = { fontSize: 12, fill: "var(--muted-foreground)" };
 
@@ -41,6 +42,7 @@ export default function AnalysisTab({ projectId, executionId, setExecutionId }: 
   return (
     <div className="space-y-6">
       <ExecutionPicker list={list.data} value={ex?.id} onChange={setExecutionId} />
+      {data && <Briefing results={data} />}
       {!comp && <Empty>{t("analysis.none")}</Empty>}
       {comp && <>
         <p className="text-sm text-muted-foreground"><bdi>{comp.summary}</bdi></p>
@@ -117,6 +119,9 @@ export default function AnalysisTab({ projectId, executionId, setExecutionId }: 
 
       {swot && <SwotSection rows={swot.table} summary={swot.summary} />}
       {trends && <TrendsSection rows={trends.table} share={trends.secondary_table} summary={trends.summary} />}
+
+      {data && <MoreAnalyses results={data} />}
+      <ChooseAnalyses projectId={projectId} />
 
       {comp && (
         <Card title={t("analysis.limitations")}>

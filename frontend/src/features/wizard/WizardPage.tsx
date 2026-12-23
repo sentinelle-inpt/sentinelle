@@ -5,15 +5,11 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, type ConfigSettings, type Execution, type Project, type SourceIn } from "../../api/client";
+import { MODULES as ALL } from "../plan/items";
 import { Button, Card, ErrorBox, Field, Input, Select, Textarea } from "../../components/ui";
 
 const STEPS = [0, 1, 2, 3, 4];
-const MODULES = [
-  { id: "competitor_comparison", required: true },
-  { id: "price_monitoring", required: false },
-  { id: "swot", required: false },
-  { id: "trend_detection", required: false },
-] as const;
+const MODULES = ALL.map((id) => ({ id, required: id === "competitor_comparison" }));
 
 const EXAMPLE_SCHEMA = JSON.stringify({ baseSelector: "div.product", fields: [
   { name: "product_name", selector: "h2.title", type: "text" },

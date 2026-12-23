@@ -93,7 +93,8 @@
     "analysis": "Analyse",
     "reports": "Rapports",
     "collection": "Collecte",
-    "documents": "Documents"
+    "documents": "Documents",
+    "dashboards": "Tableaux de bord"
   },
   "overview": {
     "sources": "Sources",
@@ -177,7 +178,10 @@
     "current": "Actuel",
     "change": "Évolution",
     "baseline": "Référence enregistrée. Relancez le projet pour voir les évolutions.",
-    "limitations": "Limites"
+    "limitations": "Limites",
+    "choose": "Choisir les analyses",
+    "chooseHint": "Elles s'appliquent dès la prochaine exécution.",
+    "noRows": "Rien trouvé."
   },
   "confidence": {
     "high": "élevée",
@@ -260,13 +264,29 @@
     "competitor_comparison": "Comparaison des concurrents",
     "price_monitoring": "Suivi des prix",
     "swot": "SWOT par concurrent",
-    "trend_detection": "Tendances dans l’actualité"
+    "trend_detection": "Tendances dans l’actualité",
+    "price_index": "Niveau de prix par pays",
+    "promotions": "Promotions",
+    "assortment": "Manques d'assortiment",
+    "sentiment": "Ton de l'actualité (IA)",
+    "anomalies": "Prix inhabituels",
+    "forecast": "Prévision de prix",
+    "battlecards": "Fiches concurrents",
+    "briefing": "Synthèse"
   },
   "moduleHint": {
     "competitor_comparison": "Prix côte à côte, vendeur le moins cher et écart",
     "price_monitoring": "Évolutions depuis l’exécution précédente",
     "swot": "À partir des prix, du catalogue, du stock et de l’actualité",
-    "trend_detection": "Part de voix et sujets en hausse ; nécessite une source RSS"
+    "trend_detection": "Part de voix et sujets en hausse ; nécessite une source RSS",
+    "price_index": "100 = moyenne des concurrents sur les mêmes articles",
+    "promotions": "Ancien prix affiché ou baisse nette",
+    "assortment": "Ce que les autres vendent et pas un concurrent",
+    "sentiment": "Actualité positive ou négative ; exige l'IA et une source RSS",
+    "anomalies": "Prix loin de leur historique ; exige 6 jours",
+    "forecast": "14 jours au plus, avec une fourchette ; exige 8 jours de prix",
+    "battlecards": "Une fiche par concurrent pour les commerciaux",
+    "briefing": "Les quelques points essentiels"
   },
   "sourceType": {
     "static_page": "Page statique",
@@ -420,7 +440,9 @@
     "line": "Courbe",
     "bar": "Barres",
     "heatmap": "Carte de chaleur",
-    "table": "Tableau"
+    "table": "Tableau",
+    "kpi": "Chiffre clé",
+    "text": "Texte"
   },
   "frequency": {
     "hourly": "Toutes les heures",
@@ -435,7 +457,8 @@
   "agent": {
     "planner": "Planificateur",
     "scout": "Éclaireur",
-    "extractor": "Rédacteur de règles"
+    "extractor": "Rédacteur de règles",
+    "designer": "Concepteur de tableaux"
   },
   "agentStep": {
     "propose": "Rédiger une proposition",
@@ -450,7 +473,8 @@
     "approve": "Appliquer votre décision",
     "read_page": "Ouvrir la page",
     "try_rules": "Essayer les règles",
-    "extract": "Appeler le modèle"
+    "extract": "Appeler le modèle",
+    "catalogue": "Lecture des noms de mesures et de concurrents"
   },
   "stepKind": {
     "step": "Étape",
@@ -542,5 +566,96 @@
     "iban": "comptes bancaires",
     "card": "cartes de paiement",
     "national_id": "numéros de carte nationale"
+  },
+  "col": {
+    "country": "Pays",
+    "competitor": "Concurrent",
+    "index": "Indice",
+    "items": "Articles",
+    "item": "Article",
+    "entity": "Article",
+    "variant": "Variante",
+    "kind": "Type",
+    "price": "Prix",
+    "usual_price": "Prix habituel",
+    "currency": "Devise",
+    "discount_pct": "Remise",
+    "sold_by": "Vendu par",
+    "missing_at": "Absent chez",
+    "articles": "Articles",
+    "positive": "Positifs",
+    "neutral": "Neutres",
+    "negative": "Négatifs",
+    "score": "Score",
+    "tone": "Ton",
+    "value": "Valeur",
+    "usual": "Habituel",
+    "change_pct": "Variation",
+    "current": "Actuel",
+    "day": "Jour",
+    "week": "Semaine du",
+    "month": "Mois",
+    "days_ahead": "Jours à venir",
+    "forecast": "Prévision",
+    "low": "Bas",
+    "high": "Haut",
+    "method": "Méthode",
+    "based_on_days": "Jours utilisés",
+    "reason": "Pourquoi aucune prévision",
+    "n": "Offres",
+    "observed_at": "Vu le",
+    "source": "Source"
+  },
+  "card": {
+    "cheapest": "le moins cher sur {{count}} sur {{total}}",
+    "moves": "Variations de prix",
+    "promotions": "Promotions",
+    "missing": "Ne vend pas",
+    "strengths": "Forces",
+    "weaknesses": "Faiblesses"
+  },
+  "dash": {
+    "none": "Aucun tableau de bord. Créez-en un à partir des réglages du projet, ou décrivez ce que vous voulez suivre.",
+    "create": "Créer un tableau de bord",
+    "choose": "Tableau de bord",
+    "design": "Concevoir avec l'IA",
+    "request": "Que voulez-vous suivre ?",
+    "askTitle": "Interroger vos données",
+    "askHint": "L'IA choisit le graphique ; les chiffres viennent de vos données.",
+    "designing": "Conception en cours…",
+    "leftOut": "Écarté : {{items}}",
+    "edit": "Modifier",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer le tableau",
+    "addToDashboard": "Ajouter au tableau",
+    "add": "Ajouter un élément",
+    "version": "version {{n}}",
+    "title": "Titre",
+    "type": "Type",
+    "metric": "Mesure",
+    "by": "Répartir par",
+    "then": "Puis par",
+    "nothing": "—",
+    "text": "Texte",
+    "wide": "Pleine largeur",
+    "lastDays": "Derniers jours (vide : tout)",
+    "earlier": "Déplacer avant",
+    "later": "Déplacer après",
+    "dragHint": "Glissez une carte pour la déplacer, ou utilisez ses flèches.",
+    "details": "Données et sources",
+    "query": "Requête",
+    "behind": "Dernières mesures derrière ce graphique",
+    "noData": "Aucune donnée pour ce choix.",
+    "more": "{{count}} de plus dans « Données et sources ».",
+    "offers_one": "{{count}} offre",
+    "offers_other": "{{count}} offres",
+    "all": "Tous",
+    "period": "Période",
+    "lastN": "{{n}} derniers jours",
+    "asSet": "Selon chaque graphique",
+    "notStated": "non précisé",
+    "availability": "En stock",
+    "calculation": "Calcul"
   }
 }
