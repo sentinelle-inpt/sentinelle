@@ -6,6 +6,7 @@ import { Badge, Card, Empty, Stat, Table, fmtNum } from "../../components/ui";
 import ExecutionPicker from "../executions/ExecutionPicker";
 import { pickExecution, useExecutions } from "../executions/useExecutions";
 import type { TabProps } from "../projects/ProjectPage";
+import { AnalysisTab as GenericAnalysisTab } from "../projects/ResultPanels";
 import SwotSection, { type SwotRow } from "./SwotSection";
 import TrendsSection, { type Share, type TrendRow } from "./TrendsSection";
 
@@ -16,13 +17,20 @@ type Payload = { summary: string; table: Row[]; secondary_table: Profile[]; find
 
 const COLORS = ["#4f46e5", "#0891b2", "#d97706", "#db2777", "#16a34a", "#7c3aed"];
 
-export default function AnalysisTab({ projectId, executionId, setExecutionId }: TabProps) {
+// True when a payload follows the analytics contract (summary, table, findings...).
+const structured = (p: unknown) =>
+  !!p && typeof p === "object" && Array.isArray((p as Payload).table) && Array.isArray((p as Payload).findings);
+
+export default function AnalysisTab(props: TabProps) {
+  const { projectId, executionId, setExecutionId } = props;
   const list = useExecutions(projectId);
   const ex = pickExecution(list.data, executionId);
   const { data } = useQuery({ queryKey: ["results", ex?.id], enabled: !!ex,
     queryFn: () => api.get<AnalysisResult[]>(`/api/executions/${ex!.id}/results`) });
 
   if (!list.data?.length) return <Empty>Run an execution first.</Empty>;
+  // Payloads outside the contract (e.g. the offline rehearsal fixtures) use M2's generic reader.
+  if (data?.some((r) => !structured(r.payload))) return <GenericAnalysisTab {...props} />;
   const comp = data?.find((r) => r.analysis_type === "competitor_comparison")?.payload as Payload | undefined;
   const mon = data?.find((r) => r.analysis_type === "price_monitoring")?.payload as Payload | undefined;
   const swot = data?.find((r) => r.analysis_type === "swot")?.payload as (Omit<Payload, "table"> & { table: SwotRow[] }) | undefined;
