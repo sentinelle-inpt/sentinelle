@@ -14,7 +14,7 @@ import openai
 from pydantic import BaseModel, ValidationError
 
 from .providers.anthropic import AnthropicProvider
-from .providers.chat_json import AzureProvider, OllamaProvider, OpenAIProvider
+from .providers.chat_json import AzureProvider, GeminiProvider, NvidiaProvider, OllamaProvider, OpenAIProvider
 from .settings import LLMSettings
 from .types import (BudgetExceeded, CallRecord, InvalidOutput, LLMDisabled, LLMError, LLMRequest, Passage, Provider, Raw,
                     Segment, Task, Usage)
@@ -76,6 +76,16 @@ def build_provider(name: str, s: LLMSettings) -> Provider:
         if not s.openai_api_key.get_secret_value():
             raise LLMDisabled("OPENAI_API_KEY is not set.")
         return OpenAIProvider(openai.OpenAI(api_key=s.openai_api_key.get_secret_value(), timeout=s.timeout_seconds))
+    if name == "gemini":
+        if not s.gemini_api_key.get_secret_value():
+            raise LLMDisabled("GEMINI_API_KEY is not set.")
+        return GeminiProvider(openai.OpenAI(api_key=s.gemini_api_key.get_secret_value(), base_url=GeminiProvider.url,
+                                            timeout=s.timeout_seconds))
+    if name == "nvidia":
+        if not s.nvidia_api_key.get_secret_value():
+            raise LLMDisabled("NVIDIA_API_KEY is not set.")
+        return NvidiaProvider(openai.OpenAI(api_key=s.nvidia_api_key.get_secret_value(), base_url=NvidiaProvider.url,
+                                            timeout=s.timeout_seconds))
     if name == "azure":
         if not s.azure_api_key.get_secret_value() or not s.azure_endpoint:
             raise LLMDisabled("AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT are both needed.")

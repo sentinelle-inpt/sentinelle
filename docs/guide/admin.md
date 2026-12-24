@@ -36,10 +36,13 @@ Everything except plan proposals works without AI. To switch it on, set `LLM_DEF
 | `LLM_DEFAULT` | Also needed | Where the text goes |
 |---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY` | Anthropic |
+| `gemini` | `GEMINI_API_KEY`. Uses Gemini 3.8 Flash, which works with a free key (small quota). `gemini/<model>` for another one, with its price | Google. **With a free key, Google may use the data and people may read it: public data only** |
+| `nvidia` | `NVIDIA_API_KEY`. Uses Nemotron 3 Ultra for plans, analyses and texts, and Nemotron 3.5 Lightning for the rest. `nvidia/<model>` for another one, for example `nvidia/nvidia/nemotron-3.5-decision-8b` | NVIDIA. **Trial access: for tests, not production, and public data only** |
 | `openai/<model>` | `OPENAI_API_KEY`, and the model's price in `LLM_PRICES` | OpenAI |
 | `azure/<deployment>` | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, and the price | your Azure resource |
 | `ollama/<model>` | Ollama running, with the model installed | nowhere: it runs on your computer |
 
+- **Several providers.** Each task can have its own: `LLM_PLAN`, `LLM_EXTRACT`, `LLM_ANALYSE`, `LLM_WRITE`, `LLM_CHAT`, `LLM_CLASSIFY`. An empty one uses `LLM_DEFAULT`. For example `LLM_DEFAULT=gemini` with `LLM_EXTRACT=nvidia` and `LLM_CLASSIFY=nvidia`; both keys are then needed.
 - **Spending.** `LLM_MONTHLY_BUDGET_USD` (20) limits each organisation per calendar month and `AGENT_MAX_COST_USD` (1) limits one agent run. The limit is checked before each call, so the last call can go slightly over it. Also set a limit in your provider's console.
 - **Unknown prices.** A paid model without a price is refused, because its spending could not be limited.
 - **Privacy.** Tokens, cost, duration and errors of each call are recorded. The objective and the proposed plan are stored with the project's organisation; prompts are not logged.

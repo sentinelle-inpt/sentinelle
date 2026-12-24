@@ -37,6 +37,8 @@ nav:
       - Phase 4: phases/phase-4.md
       - Phase 5: phases/phase-5.md
       - Phase 6: phases/phase-6.md
+  - Evaluations:
+      - Planner, Gemini 3.8 Flash: evaluations/planner-gemini-gemini-3.8-flash.md
 exclude_docs: |
   share/
   team/

@@ -1,4 +1,4 @@
-"""Providers that answer in JSON but have no native citations: OpenAI, Azure OpenAI, Ollama.
+"""Providers that answer in JSON but have no native citations: OpenAI, Azure OpenAI, Gemini, NVIDIA, Ollama.
 
 For citations, the model returns pieces of text with passage numbers; the gateway then removes any
 number that does not exist.
@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 import openai
+from openai.types import CompletionUsage
 from pydantic import BaseModel
 
 from ..types import InvalidOutput, LLMError, LLMRequest, Passage, Raw, Segment, Usage
@@ -63,9 +64,9 @@ class OpenAIProvider(JsonProvider):
         extra: dict[str, Any] = {} if req.temperature is None else {"temperature": req.temperature}
         try:
             r = self.client.chat.completions.create(
-                model=model, max_completion_tokens=req.max_tokens,
-                messages=[{"role": "system", "content": req.system}, {"role": "user", "content": req.user}],
-                response_format={"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}, **extra)
+                model=model,
+                messages=[{"role": "system", "content": self._system(req, schema)}, {"role": "user", "content": req.user}],
+                **self._options(req, schema), **extra)
         except openai.AuthenticationError as e:
             raise LLMError(f"{self.name} refused the API key.") from e
         except openai.RateLimitError as e:
@@ -75,7 +76,7 @@ class OpenAIProvider(JsonProvider):
         except openai.APIConnectionError as e:
             raise LLMError(f"{self.name} could not be reached.", retryable=True) from e
         choice = r.choices[0]
-        usage = Usage(r.usage.prompt_tokens, r.usage.completion_tokens) if r.usage else Usage()
+        usage = self._usage(r.usage) if r.usage else Usage()
         if getattr(choice.message, "refusal", None):
             raise LLMError("The model declined this request.")
         if choice.finish_reason != "stop" or not choice.message.content:
@@ -83,6 +84,49 @@ class OpenAIProvider(JsonProvider):
             error.usage = usage  # type: ignore[attr-defined]
             raise error
         return choice.message.content, usage, r.model
+
+    def _system(self, req: LLMRequest, schema: dict[str, Any]) -> str:
+        return req.system
+
+    def _options(self, req: LLMRequest, schema: dict[str, Any]) -> dict[str, Any]:
+        return {"max_completion_tokens": req.max_tokens,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}}
+
+    def _usage(self, u: CompletionUsage) -> Usage:
+        return Usage(u.prompt_tokens, u.completion_tokens)
+
+
+class GeminiProvider(OpenAIProvider):
+    """Google's OpenAI-compatible address."""
+    name = "gemini"
+    url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+    def _usage(self, u: CompletionUsage) -> Usage:
+        # completion_tokens leaves out the thinking tokens, which are billed as output; only the total has them
+        return Usage(u.prompt_tokens, max(u.completion_tokens, u.total_tokens - u.prompt_tokens))
+
+
+class NvidiaProvider(OpenAIProvider):
+    """NVIDIA's hosted Nemotron models. Their API documents no response_format, so the schema goes in the prompt
+    and the gateway checks the answer."""
+    name = "nvidia"
+    url = "https://integrate.api.nvidia.com/v1"
+    thinking = 4096                    # tokens added for reasoning, so that it does not eat the answer
+    most = 32_768                      # the API's own maximum
+
+    def _system(self, req: LLMRequest, schema: dict[str, Any]) -> str:
+        return (f"{req.system}\n\nAnswer with one JSON object and nothing else. It must follow this JSON Schema:\n"
+                f"{json.dumps(schema, ensure_ascii=False)}")
+
+    def _options(self, req: LLMRequest, schema: dict[str, Any]) -> dict[str, Any]:
+        return {"max_tokens": min(req.max_tokens + self.thinking, self.most),
+                "extra_body": {"reasoning_budget": self.thinking}}
+
+    def _json(self, model: str, req: LLMRequest, schema: dict[str, Any]) -> tuple[str, Usage, str]:
+        text, usage, used = super()._json(model, req, schema)
+        text = text.rpartition("</think>")[2]
+        start, end = text.find("{"), text.rfind("}")           # drops a ```json fence or a sentence around the object
+        return (text[start:end + 1] if 0 <= start < end else text), usage, used
 
 
 class AzureProvider(OpenAIProvider):

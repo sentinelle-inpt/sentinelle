@@ -35,7 +35,7 @@ class HttpEmbedder:
             except httpx.HTTPError as e:
                 raise LLMError(f"{self.name} could not be reached for embeddings.", retryable=True) from e
             vectors = data["embeddings"] if "embeddings" in data else [
-                d["embedding"] for d in sorted(data["data"], key=lambda d: d["index"])]
+                d["embedding"] for d in sorted(data["data"], key=lambda d: d.get("index") or 0)]
             if len(vectors) != len(chunk):
                 raise LLMError(f"{self.name} returned {len(vectors)} embeddings for {len(chunk)} texts.")
             out += vectors
@@ -49,6 +49,7 @@ def get_embedder(s: LLMSettings) -> Embedder:
     if provider == "ollama":
         return HttpEmbedder(provider, model, f"{s.ollama_url.rstrip('/')}/api/embed", {}, s.timeout_seconds)
     key, url = {"openai": (s.openai_api_key, "https://api.openai.com/v1/embeddings"),
+                "gemini": (s.gemini_api_key, "https://generativelanguage.googleapis.com/v1beta/openai/embeddings"),
                 "voyage": (s.voyage_api_key, "https://api.voyageai.com/v1/embeddings")}.get(provider, (None, ""))
     if key is None or not key.get_secret_value():
         raise LLMDisabled(f"The embedding provider '{provider}' is unknown or has no key.")

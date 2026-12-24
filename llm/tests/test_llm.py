@@ -1,6 +1,7 @@
 import json
 import types
 
+import httpx
 import pytest
 from pydantic import BaseModel, Field
 
@@ -8,8 +9,10 @@ import sentinelle_llm.providers.anthropic as ap
 from sentinelle_llm import (BudgetExceeded, Gateway, InvalidOutput, LLMDisabled, LLMRequest, LLMSettings, NullLedger, Passage,
                             load_prompt, untrusted)
 from sentinelle_llm.fake import FakeProvider
-from sentinelle_llm.providers.chat_json import OllamaProvider
-from sentinelle_llm.types import LLMError, Raw, Segment, Usage
+from sentinelle_llm.gateway import build_provider
+from sentinelle_llm.providers.chat_json import GeminiProvider, NvidiaProvider, OllamaProvider
+from sentinelle_llm.providers.embeddings import get_embedder
+from sentinelle_llm.types import TASKS, LLMError, Raw, Segment, Usage
 
 
 class City(BaseModel):
@@ -133,3 +136,50 @@ def test_json_providers_drop_invented_passages(monkeypatch):
     monkeypatch.setattr(p, "_json", lambda *a: (answer, Usage(1, 1), "m"))
     assert p.cited("m", REQ, [Passage("a", "x")]).segments == (Segment("Prices fell. ", ("a",)),)
     assert isinstance(p.structured("m", REQ, City), Raw)
+
+
+def test_gemini_defaults_and_thinking_tokens():
+    s = LLMSettings(_env_file=None, default="gemini", GEMINI_API_KEY="")
+    assert s.model_for("plan") == ("gemini", "gemini-3.8-flash")
+    assert all(s.price(*s.model_for(t)) for t in TASKS)
+    with pytest.raises(LLMDisabled, match="GEMINI_API_KEY"):
+        build_provider("gemini", s)
+
+    choice = types.SimpleNamespace(finish_reason="stop", message=types.SimpleNamespace(content='{"name":"Rabat","people":5}', refusal=None))
+    usage = types.SimpleNamespace(prompt_tokens=11, completion_tokens=42, total_tokens=332)
+    completions = types.SimpleNamespace(create=lambda **k: types.SimpleNamespace(choices=[choice], usage=usage, model=k["model"]))
+    p = GeminiProvider(types.SimpleNamespace(chat=types.SimpleNamespace(completions=completions)))
+    assert p.structured("m", REQ, City).usage == Usage(11, 321)      # 42 written + 279 of thinking
+
+
+def test_each_task_can_use_its_own_provider():
+    s = LLMSettings(_env_file=None, default="gemini", classify="nvidia", extract="nvidia/nvidia/nemotron-3.5-decision-8b",
+                    NVIDIA_API_KEY="")
+    assert s.model_for("plan")[0] == "gemini"
+    assert s.model_for("classify") == ("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b")
+    assert s.model_for("extract") == ("nvidia", "nvidia/nemotron-3.5-decision-8b")
+    with pytest.raises(LLMDisabled, match="NVIDIA_API_KEY"):
+        build_provider("nvidia", s)
+
+
+def test_nvidia_gets_the_schema_in_the_prompt():
+    sent = {}
+
+    def create(**k):
+        sent.update(k)
+        text = '<think>{hm}</think>```json\n{"name":"Rabat","people":5}\n```'
+        choice = types.SimpleNamespace(finish_reason="stop", message=types.SimpleNamespace(content=text, refusal=None))
+        usage = types.SimpleNamespace(prompt_tokens=11, completion_tokens=42)
+        return types.SimpleNamespace(choices=[choice], usage=usage, model=k["model"])
+
+    p = NvidiaProvider(types.SimpleNamespace(chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))))
+    assert City.model_validate_json(p.structured("m", REQ, City).text) == City(name="Rabat", people=5)
+    assert '"people"' in sent["messages"][0]["content"]
+    assert "response_format" not in sent and "max_completion_tokens" not in sent       # not in NVIDIA's API
+
+
+def test_gemini_embeddings_without_first_index(monkeypatch):
+    e = get_embedder(LLMSettings(_env_file=None, embeddings="gemini/gemini-embedding-2", GEMINI_API_KEY="k"))
+    body = {"data": [{"index": 1, "embedding": [2.0]}, {"embedding": [1.0]}]}
+    monkeypatch.setattr(e.client, "post", lambda url, json: httpx.Response(200, json=body, request=httpx.Request("POST", url)))
+    assert e.embed(["a", "b"], "document") == [[1.0], [2.0]]
