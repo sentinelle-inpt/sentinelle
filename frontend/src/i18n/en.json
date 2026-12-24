@@ -39,7 +39,7 @@
     "download": "Download",
     "runFirst": "Run an execution first.",
     "competitor": "Competitor",
-    "product": "Product",
+    "product": "Item",
     "type": "Type",
     "price": "Price",
     "close": "Close"
@@ -76,7 +76,9 @@
   "projects": {
     "new": "New project",
     "empty": "No projects yet.",
-    "noDescription": "No description"
+    "noDescription": "No description",
+    "sector": "Sector",
+    "updated": "Updated"
   },
   "project": {
     "config": "configuration v{{version}}"
@@ -174,7 +176,7 @@
     "confidence": "confidence: {{level}}",
     "evidence": "Evidence:",
     "record": "record {{id}}",
-    "priceChart": "Price per product and competitor",
+    "priceChart": "Price per item and competitor",
     "table": "Comparison table",
     "samePrice": "Same price",
     "cheapest": "Cheapest",
@@ -217,7 +219,7 @@
   },
   "kind": {
     "competitor": "competitor",
-    "product": "product",
+    "product": "item",
     "keyword": "keyword"
   },
   "reports": {
@@ -237,12 +239,12 @@
     "step3": "Data sources",
     "step4": "Review and launch",
     "projectName": "Project name",
-    "namePlaceholder": "Laptops Morocco: competitor watch",
+    "namePlaceholder": "Competitor watch: our market",
     "description": "Description",
     "industry": "Industry or market (optional)",
     "objective": "Analytical objective",
     "objectiveHint": "What decision should this project help with?",
-    "objectivePlaceholder": "Compare prices and availability across online retailers",
+    "objectivePlaceholder": "Compare the prices and conditions of our main competitors",
     "modules": "Analyses to run",
     "always": "(always on)",
     "topics": "Topics",
@@ -302,7 +304,7 @@
     "file": "Imported file"
   },
   "recordType": {
-    "product_offer": "product offer",
+    "product_offer": "offer",
     "api_item": "API item",
     "news_article": "news article"
   },
@@ -351,7 +353,7 @@
   "start": {
     "describe": "Describe what you want to watch",
     "objectiveHint": "Name the market, the countries and the competitors you know. You review every suggestion before anything is collected.",
-    "placeholder": "Follow laptop prices in Morocco and France and find where we are more expensive",
+    "placeholder": "Follow our competitors' prices and offers and find where we are more expensive",
     "propose": "Propose a plan",
     "budget": "AI spending this month: {{spent}} of {{budget}}",
     "aiOff": "AI suggestions are switched off. Start from a template or set everything by hand; an administrator can switch them on.",
@@ -738,20 +740,109 @@
     "noRuns": "No agent has worked on this project yet."
   },
   "archive": {
-    "gallery": "Gallery view",
     "grid": "Grid view",
     "list": "List view",
     "search": "Search projects",
     "allStatuses": "All statuses",
-    "openNamed": "Open {{name}}",
-    "select": "Select {{name}}",
-    "previous": "Previous project",
-    "next": "Next project",
-    "open": "Open project",
     "noMatch": "No matching projects.",
     "clear": "Clear filters",
     "delete": "Delete",
     "deleteNamed": "Delete {{name}}",
     "confirmDelete": "Permanently delete {{name}} and its history?"
+  },
+  "landing": {
+    "title": "Follow your competitors, whatever your sector",
+    "intro": "Sentinelle collects public information from the websites you choose, compares it and shows you what changed.",
+    "sector": "Choose a sector",
+    "company": "Competitor",
+    "companyName": "Company {{letter}}",
+    "before": "Last week",
+    "now": "Today",
+    "invented": "Invented example. In your projects, each figure links to the page it came from.",
+    "how": "How it works",
+    "sectors": {
+      "retail": {
+        "name": "Retail",
+        "item": "Laptop, 16 GB: price",
+        "finding": "Company A cut its price and is now the cheapest."
+      },
+      "banking": {
+        "name": "Banking",
+        "item": "Current account: monthly fee",
+        "finding": "Company A raised its fee. Company B is still the cheapest."
+      },
+      "telecom": {
+        "name": "Telecoms",
+        "item": "Fibre 500 Mb/s: monthly price",
+        "finding": "Company B cut its price and is now the cheapest."
+      },
+      "software": {
+        "name": "Software",
+        "item": "Team plan: monthly price per user",
+        "finding": "Company C raised its price by 25%."
+      },
+      "travel": {
+        "name": "Travel",
+        "item": "Double room: price per night",
+        "finding": "Company C cut its price, but Company B is still the cheapest."
+      },
+      "jobs": {
+        "name": "Recruitment",
+        "item": "Open vacancies",
+        "finding": "Company A has 12 more vacancies than last week."
+      }
+    },
+    "steps": {
+      "choose": {
+        "title": "Choose",
+        "text": "Name your competitors and the pages, feeds or files to follow."
+      },
+      "collect": {
+        "title": "Collect",
+        "text": "Sentinelle reads the sources now or on a schedule."
+      },
+      "analyse": {
+        "title": "Analyse",
+        "text": "It cleans the data, matches the same items and finds the changes."
+      },
+      "share": {
+        "title": "Share",
+        "text": "Read the dashboards, receive alerts and export reports."
+      }
+    },
+    "analyses": {
+      "title": "Analyses",
+      "comparison": {
+        "title": "Comparison",
+        "text": "The same offer side by side at each competitor."
+      },
+      "changes": {
+        "title": "Changes",
+        "text": "What went up, went down or appeared since the last run."
+      },
+      "swot": {
+        "title": "SWOT",
+        "text": "Strengths, weaknesses, opportunities and threats drawn from the collected data."
+      },
+      "trends": {
+        "title": "News and trends",
+        "text": "The topics and competitors the press writes about."
+      }
+    },
+    "trust": {
+      "title": "Data you can check",
+      "proof": {
+        "title": "Sources kept",
+        "text": "Go from a result back to the record and the saved page."
+      },
+      "responsible": {
+        "title": "Careful collection",
+        "text": "Sentinelle follows robots.txt and limits how often it visits a site."
+      },
+      "history": {
+        "title": "Full history",
+        "text": "Each run keeps the settings it was made with."
+      }
+    }
   }
 }

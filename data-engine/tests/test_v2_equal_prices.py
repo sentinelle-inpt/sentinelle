@@ -22,7 +22,7 @@ def test_all_prices_equal():
     comp, swot = analyse({"X": {"A": 100, "B": 100}, "Y": {"A": 50, "B": 50}})
     assert [r["cheapest"] for r in comp.table] == [None, None] and comp.table[0]["lowest"] == ["A", "B"]
     assert [p["cheapest_on"] for p in comp.secondary_table] == [0, 0]
-    assert [f.title for f in comp.findings] == ["Same price everywhere on 2 of 2 comparable products"]
+    assert [f.title for f in comp.findings] == ["Same price everywhere on 2 of 2 comparable items"]
     for row in swot.values():
         assert not any(w in texts(row) for w in ("Cheapest", "Most expensive", "lowest price", "cheaper"))
 
@@ -30,7 +30,7 @@ def test_all_prices_equal():
 def test_one_real_winner_among_equal_prices():
     comp, _ = analyse({"X": {"A": 100, "B": 100}, "Y": {"A": 50, "B": 40}})
     assert {p["competitor"]: p["cheapest_on"] for p in comp.secondary_table} == {"A": 0, "B": 1}
-    assert "B is the cheapest on 1 of 2 comparable products" in [f.title for f in comp.findings]
+    assert "B is the cheapest on 1 of 2 comparable items" in [f.title for f in comp.findings]
 
 
 def test_two_share_the_lowest_price_and_undercut_the_third():

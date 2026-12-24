@@ -4,16 +4,13 @@
 
 /* Design tokens (shadcn/ui naming). Components use these names only, never raw colours. */
 :root {
-  /* Boudli's palette: warm paper, ink and one orange. --primary is the dark brick, readable as text;
-     --brand is the orange, for filled buttons only. */
-  --background: #dedcd3; --foreground: #11110f;
-  --card: #e8e6dd; --popover: #f3f1e9;
-  --muted: #d5d2c8; --muted-foreground: #514f47;
-  --border: #aaa89e; --input: #8f8d82; --ring: #a53717;
-  --primary: #8d290d; --primary-foreground: #f8f6ee;
-  --brand: #ff4a1c; --brand-foreground: #14110e;
-  --accent: #f8d9cb; --accent-foreground: #6e230e;
-  --sidebar: #dedcd3;
+  --background: oklch(0.985 0.003 265); --foreground: oklch(0.21 0.03 265);
+  --card: oklch(1 0 0); --popover: oklch(1 0 0);
+  --muted: oklch(0.96 0.006 265); --muted-foreground: oklch(0.48 0.03 262);
+  --border: oklch(0.91 0.01 262); --input: oklch(0.85 0.015 262); --ring: oklch(0.58 0.19 275);
+  --primary: oklch(0.49 0.21 275); --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.95 0.025 275); --accent-foreground: oklch(0.4 0.19 275);
+  --sidebar: oklch(0.99 0.002 265);
   --success: oklch(0.4 0.1 155); --success-soft: oklch(0.95 0.05 160);
   --warning: oklch(0.42 0.1 65); --warning-soft: oklch(0.96 0.055 85);
   --danger: oklch(0.46 0.18 25); --danger-soft: oklch(0.955 0.025 20);
@@ -23,14 +20,13 @@
   color-scheme: light;
 }
 .dark {
-  --background: #171613; --foreground: #f1efe6;
-  --card: #201f1b; --popover: #282722;
-  --muted: #2e2c27; --muted-foreground: #b8b5a9;
-  --border: #45433b; --input: #6a675b; --ring: #ff7a4f;
-  --primary: #ff9a78; --primary-foreground: #1c0f0a;
-  --brand: #ff5a2e; --brand-foreground: #14110e;
-  --accent: #4a2216; --accent-foreground: #ffc9b3;
-  --sidebar: #1c1b18;
+  --background: oklch(0.17 0.02 268); --foreground: oklch(0.95 0.008 265);
+  --card: oklch(0.215 0.022 268); --popover: oklch(0.24 0.024 268);
+  --muted: oklch(0.27 0.022 268); --muted-foreground: oklch(0.73 0.022 262);
+  --border: oklch(0.32 0.022 268); --input: oklch(0.42 0.025 268); --ring: oklch(0.68 0.16 275);
+  --primary: oklch(0.74 0.13 275); --primary-foreground: oklch(0.18 0.05 275);
+  --accent: oklch(0.31 0.06 275); --accent-foreground: oklch(0.88 0.07 275);
+  --sidebar: oklch(0.195 0.022 268);
   --success: oklch(0.86 0.12 158); --success-soft: oklch(0.31 0.055 160);
   --warning: oklch(0.87 0.12 85); --warning-soft: oklch(0.33 0.055 75);
   --danger: oklch(0.82 0.1 20); --danger-soft: oklch(0.32 0.075 22);
@@ -41,13 +37,12 @@
 }
 
 @theme inline {
-  --font-sans: "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Segoe UI", "Noto Sans", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background); --color-foreground: var(--foreground);
   --color-card: var(--card); --color-popover: var(--popover);
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
-  --color-brand: var(--brand); --color-brand-foreground: var(--brand-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-sidebar: var(--sidebar);
   --color-success: var(--success); --color-success-soft: var(--success-soft);
@@ -59,8 +54,6 @@
 @layer base {
   * { border-color: var(--border); }
   body { background: var(--background); color: var(--foreground); }
-  /* Tight headings; not in Arabic, where letters must stay joined. */
-  :where(html:not([lang="ar"])) :is(h1, h2) { letter-spacing: -0.04em; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   button:not(:disabled), [role="menuitem"], [role="option"] { cursor: pointer; }
 }

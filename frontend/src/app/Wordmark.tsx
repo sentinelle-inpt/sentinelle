@@ -1,7 +1,8 @@
 export default function Wordmark() {
   return (
-    <b dir="ltr" className="text-2xl font-bold leading-none tracking-[-0.085em]">
-      sentinelle<sup aria-hidden="true" className="ms-1 text-[0.55em] text-primary">✳</sup>
-    </b>
+    <span dir="ltr" className="inline-flex items-center gap-2.5 text-lg font-semibold">
+      <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-primary text-sm text-primary-foreground">S</span>
+      Sentinelle
+    </span>
   );
 }

@@ -61,7 +61,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
       isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground");
   return (
     <>
-      <Link to="/" onClick={onNavigate} className="mb-6 flex items-center gap-2.5 px-3 text-lg font-semibold">
+      <Link to="/" onClick={onNavigate} className="mb-6 flex px-3">
         <Wordmark />
       </Link>
       <nav aria-label={t("nav.main")} className="space-y-1">

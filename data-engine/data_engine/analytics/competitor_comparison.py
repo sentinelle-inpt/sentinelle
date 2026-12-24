@@ -107,8 +107,8 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
 
     if same_price:
         findings.append(Finding(
-            title=f"Same price everywhere on {same_price} of {compared} comparable products",
-            detail="No seller is cheaper on these products.",
+            title=f"Same price everywhere on {same_price} of {compared} comparable items",
+            detail="No competitor is cheaper on these items.",
             confidence="high" if compared >= 3 else "medium",
             evidence=[_ev(p) for r in table if r["lowest"] and r["min_price"] == r["max_price"]
                       for p in by_entity[r["entity"]].values() if price(p) is not None]))
@@ -117,7 +117,7 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
         ev = [_ev(by_entity[r["entity"]][leader["competitor"]]) for r in table
               if r.get("cheapest") == leader["competitor"]]
         findings.append(Finding(
-            title=f"{leader['competitor']} is the cheapest on {leader['cheapest_on']} of {compared} comparable products",
+            title=f"{leader['competitor']} is the cheapest on {leader['cheapest_on']} of {compared} comparable items",
             detail=f"Average price index {leader['avg_price_index']} (100 = lowest price on the market).",
             confidence="high" if compared >= 3 else "medium", evidence=ev))
     if same_price < compared:
@@ -129,12 +129,12 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
             evidence=[_ev(p) for p in by_entity[widest["entity"]].values() if p.price is not None]))
 
     limitations = [
-        "Only products sold by at least two competitors are compared.",
+        "Only items offered by at least two competitors are compared.",
         "Prices are compared as published, without delivery costs or promotions.",
         "The result covers the configured sources only, not the whole market.",
     ]
     if mixed:
-        limitations.append(f"{len(mixed)} product(s) not compared because their prices are in different "
+        limitations.append(f"{len(mixed)} item(s) not compared because their prices are in different "
                            f"currencies and no recent exchange rate is available: {', '.join(mixed[:5])}.")
     limitations += sorted({f"Converted at 1 {c['currency']} = {c['rate']:g} {c['to']} ({c['rate_date']}, source: {c['source']})."
                            for c in conversions.values()})
@@ -145,6 +145,6 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
     return AnalysisResult(
         analysis_type=AnalysisType.COMPETITOR_COMPARISON, execution_id=execution_id,
         config_version=config_version, method_version=METHOD_VERSION,
-        summary=(f"{len(competitors)} competitors, {len(by_entity)} products, "
+        summary=(f"{len(competitors)} competitors, {len(by_entity)} items, "
                  f"{compared} compared across at least two competitors."),
         table=table, secondary_table=profile, findings=findings, limitations=limitations)

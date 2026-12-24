@@ -1,4 +1,4 @@
-// Login and registration (owner: M2). Boudli's two-panel layout.
+// Login and registration (owner: M2).
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,6 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { api, token } from "../../api/client";
 import { LanguageMenu, ThemeMenu } from "../../app/Shell";
 import Wordmark from "../../app/Wordmark";
-import "../../app/archive.css";
 import { Button, ErrorBox, Field, Input } from "../../components/ui";
 
 export default function LoginPage({ register = false }: { register?: boolean }) {
@@ -36,22 +35,21 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
   }
 
   const route = ({ isActive }: { isActive: boolean }) =>
-    `-mb-px border-b-2 pb-3 ${isActive ? "border-brand text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`;
+    `flex-1 rounded-md px-3 py-1.5 text-center text-sm ${isActive ? "bg-card font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`;
   return (
-    <main className="grid min-h-screen content-start lg:grid-cols-[1.1fr_1fr] lg:content-stretch">
-      <div className="flex items-center justify-between gap-8 p-6 lg:flex-col lg:items-stretch lg:p-12">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
+      <div className="flex w-full max-w-md items-center justify-between">
         <Link to="/"><Wordmark /></Link>
-        <div aria-hidden className="authCover art0 !m-0 !w-24 lg:!m-auto lg:!w-[min(100%,62svh)]" />
+        <div className="flex"><LanguageMenu /><ThemeMenu /></div>
       </div>
-      <div className="grid content-center border-t p-6 sm:p-12 lg:border-s lg:border-t-0 xl:p-24">
-        <div className="mb-6 flex justify-end"><LanguageMenu /><ThemeMenu /></div>
-        <nav aria-label={t("nav.account")} className="mb-10 flex gap-6 border-b font-mono text-sm">
+      <div className="w-full max-w-md rounded-xl border bg-card p-6 shadow-xs sm:p-8">
+        <nav aria-label={t("nav.account")} className="mb-6 flex gap-1 rounded-lg bg-muted p-1">
           <NavLink to="/login" className={route}>{t("login.submit")}</NavLink>
           <NavLink to="/register" className={route}>{t("login.create")}</NavLink>
         </nav>
-        <form onSubmit={submit} className="w-full max-w-lg space-y-5">
+        <form onSubmit={submit} className="space-y-5">
           <div>
-            <h1 className="text-4xl font-semibold lg:text-5xl">{register ? t("login.registerTitle") : t("login.welcome")}</h1>
+            <h1 className="text-2xl font-semibold">{register ? t("login.registerTitle") : t("login.welcome")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{t("login.tagline")}</p>
           </div>
           {register && <Field label={t("login.fullName")}><Input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></Field>}
@@ -60,7 +58,7 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
             <Input type="password" autoComplete={register ? "new-password" : "current-password"} dir="ltr" required minLength={register ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <ErrorBox error={error} />
-          <Button type="submit" disabled={busy}>{register ? t("login.create") : t("login.submit")}</Button>
+          <Button type="submit" disabled={busy} className="w-full">{register ? t("login.create") : t("login.submit")}</Button>
         </form>
       </div>
     </main>

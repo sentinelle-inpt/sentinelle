@@ -42,18 +42,18 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
         cheapest = [r["entity"] for r in rows if r.get("cheapest") == c]
         dearest = [r["entity"] for r in rows if r.get(c) is not None and r[c] == r["max_price"] > r["min_price"]]
         if cheapest:
-            s.append({"text": f"Cheapest on {len(cheapest)} product(s): {', '.join(cheapest)}",
+            s.append({"text": f"Cheapest on {len(cheapest)} item(s): {', '.join(cheapest)}",
                       "evidence": [_ev(mine[e]) for e in cheapest if e in mine]})
         if len(mine) == max_offers and len(competitors) > 1:
-            s.append({"text": f"Widest catalogue among competitors ({len(mine)} products)", "evidence": []})
+            s.append({"text": f"Widest range among competitors ({len(mine)} items)", "evidence": []})
         in_stock = [p for p in mine.values() if p.availability == "in_stock"]
         if mine and len(in_stock) == len(mine):
-            s.append({"text": "Every listed product is in stock", "evidence": [_ev(p) for p in in_stock][:4]})
+            s.append({"text": "Every listed item is in stock", "evidence": [_ev(p) for p in in_stock][:4]})
         if top_mentioned == c:
-            s.append({"text": f"Most mentioned retailer in the news ({mentions[c]} article(s))", "evidence": []})
+            s.append({"text": f"Most mentioned competitor in the news ({mentions[c]} article(s))", "evidence": []})
 
         if dearest:
-            w.append({"text": f"Most expensive on {len(dearest)} product(s): {', '.join(dearest)}",
+            w.append({"text": f"Most expensive on {len(dearest)} item(s): {', '.join(dearest)}",
                       "evidence": [_ev(mine[e]) for e in dearest if e in mine]})
         unavailable = [p for p in mine.values() if p.availability in ("out_of_stock", "on_request", "on_order")]
         if unavailable:
@@ -67,7 +67,7 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
 
         gaps = sorted(all_entities - set(mine))
         if gaps:
-            o.append({"text": f"Products sold by competitors but not listed here: {', '.join(gaps)}", "evidence": []})
+            o.append({"text": f"Items offered by competitors but not listed here: {', '.join(gaps)}", "evidence": []})
         close = [r for r in rows if r.get(c) is not None and r.get("min_price") and r[c] > r["min_price"]
                  and (r[c] - r["min_price"]) / r["min_price"] * 100 <= near_cheapest_pct]
         if close:
@@ -81,7 +81,7 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
                 for rival in r["lowest"]:
                     undercut_by[rival] += 1
         for rival, n in sorted(undercut_by.items(), key=lambda kv: -kv[1]):
-            t.append({"text": f"{rival} is cheaper on {n} of the products both sell", "evidence": []})
+            t.append({"text": f"{rival} is cheaper on {n} of the items both offer", "evidence": []})
         for ch in price_changes or []:
             if ch.get("competitor") != c and ch.get("change") == "down" and ch.get("entity") in mine:
                 t.append({"text": f"{ch['competitor']} cut {ch['entity']} by {abs(ch['change_pct'])}% since the last run",
@@ -99,8 +99,8 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
 
     return AnalysisResult(
         analysis_type=AnalysisType.SWOT, execution_id=execution_id, config_version=config_version,
-        summary=f"Data-derived SWOT for {len(competitors)} competitors, from prices, catalogue, stock and news.",
+        summary=f"Data-derived SWOT for {len(competitors)} competitors, from prices, range, stock and news.",
         table=table, findings=findings,
-        limitations=["Derived only from the collected prices, catalogue, stock and news: not a strategic assessment.",
+        limitations=["Derived only from the collected prices, range, stock and news: not a strategic assessment.",
                      "An analyst should review and complete it before any decision.",
                      "Opportunities and threats about prices assume list prices without promotions or delivery costs."])

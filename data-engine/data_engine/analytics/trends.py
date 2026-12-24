@@ -98,7 +98,7 @@ def detect_trends(records: list[ProcessedRecord], previous: list[ProcessedRecord
     top_product = max(prod_now.items(), key=lambda kv: len(kv[1]), default=(None, []))
     if top_product[0] and top_product[1]:
         findings.append(Finding(
-            title=f"Most discussed product: {top_product[0]} ({len(top_product[1])} article{'s' if len(top_product[1]) > 1 else ''})",
+            title=f"Most discussed item: {top_product[0]} ({len(top_product[1])} article{'s' if len(top_product[1]) > 1 else ''})",
             detail="Counted in titles and summaries of the collected articles.", confidence="low",
             evidence=[Evidence(processed_id=a.processed_id, raw_record_id=a.raw_record_id, source_url=a.source_url)
                       for a in top_product[1][:4]]))

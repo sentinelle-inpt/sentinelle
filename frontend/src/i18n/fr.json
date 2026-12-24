@@ -39,7 +39,7 @@
     "download": "Télécharger",
     "runFirst": "Lancez d’abord une exécution.",
     "competitor": "Concurrent",
-    "product": "Produit",
+    "product": "Élément",
     "type": "Type",
     "price": "Prix",
     "close": "Fermer"
@@ -78,7 +78,9 @@
   "projects": {
     "new": "Nouveau projet",
     "empty": "Aucun projet pour le moment.",
-    "noDescription": "Aucune description"
+    "noDescription": "Aucune description",
+    "sector": "Secteur",
+    "updated": "Mis à jour"
   },
   "project": {
     "config": "configuration v{{version}}"
@@ -176,7 +178,7 @@
     "confidence": "confiance : {{level}}",
     "evidence": "Preuves :",
     "record": "enregistrement {{id}}",
-    "priceChart": "Prix par produit et concurrent",
+    "priceChart": "Prix par élément et concurrent",
     "table": "Tableau comparatif",
     "samePrice": "Même prix",
     "cheapest": "Moins cher",
@@ -219,7 +221,7 @@
   },
   "kind": {
     "competitor": "concurrent",
-    "product": "produit",
+    "product": "élément",
     "keyword": "mot-clé"
   },
   "reports": {
@@ -239,12 +241,12 @@
     "step3": "Sources de données",
     "step4": "Vérifier et lancer",
     "projectName": "Nom du projet",
-    "namePlaceholder": "Ordinateurs portables Maroc : veille",
+    "namePlaceholder": "Veille concurrentielle : notre marché",
     "description": "Description",
     "industry": "Secteur ou marché (facultatif)",
     "objective": "Objectif d’analyse",
     "objectiveHint": "Quelle décision ce projet doit-il éclairer ?",
-    "objectivePlaceholder": "Comparer les prix et la disponibilité chez les revendeurs en ligne",
+    "objectivePlaceholder": "Comparer les prix et les conditions de nos principaux concurrents",
     "modules": "Analyses à lancer",
     "always": "(toujours active)",
     "topics": "Thèmes",
@@ -305,7 +307,7 @@
     "file": "Fichier importé"
   },
   "recordType": {
-    "product_offer": "offre produit",
+    "product_offer": "offre",
     "api_item": "élément d’API",
     "news_article": "article de presse"
   },
@@ -354,7 +356,7 @@
   "start": {
     "describe": "Décrivez ce que vous voulez suivre",
     "objectiveHint": "Indiquez le marché, les pays et les concurrents que vous connaissez. Vous vérifiez chaque proposition avant toute collecte.",
-    "placeholder": "Suivre les prix des ordinateurs portables au Maroc et en France et repérer où nous sommes plus chers",
+    "placeholder": "Suivre les prix et les offres de nos concurrents et repérer où nous sommes plus chers",
     "propose": "Proposer un plan",
     "budget": "Dépenses d’IA ce mois-ci : {{spent}} sur {{budget}}",
     "aiOff": "Les suggestions par IA sont désactivées. Partez d’un modèle ou configurez tout à la main ; un administrateur peut les activer.",
@@ -741,20 +743,109 @@
     "noRuns": "Aucun agent n'a encore travaillé sur ce projet."
   },
   "archive": {
-    "gallery": "Vue galerie",
     "grid": "Vue grille",
     "list": "Vue liste",
     "search": "Rechercher un projet",
     "allStatuses": "Tous les statuts",
-    "openNamed": "Ouvrir {{name}}",
-    "select": "Sélectionner {{name}}",
-    "previous": "Projet précédent",
-    "next": "Projet suivant",
-    "open": "Ouvrir le projet",
     "noMatch": "Aucun projet ne correspond.",
     "clear": "Effacer les filtres",
     "delete": "Supprimer",
     "deleteNamed": "Supprimer {{name}}",
     "confirmDelete": "Supprimer définitivement {{name}} et son historique ?"
+  },
+  "landing": {
+    "title": "Suivez vos concurrents, quel que soit votre secteur",
+    "intro": "Sentinelle collecte les informations publiques des sites que vous choisissez, les compare et vous montre ce qui a changé.",
+    "sector": "Choisir un secteur",
+    "company": "Concurrent",
+    "companyName": "Entreprise {{letter}}",
+    "before": "Semaine dernière",
+    "now": "Aujourd’hui",
+    "invented": "Exemple fictif. Dans vos projets, chaque chiffre renvoie à sa page d’origine.",
+    "how": "Comment ça marche",
+    "sectors": {
+      "retail": {
+        "name": "Commerce",
+        "item": "Ordinateur portable 16 Go : prix",
+        "finding": "L’entreprise A a baissé son prix et devient la moins chère."
+      },
+      "banking": {
+        "name": "Banque",
+        "item": "Compte courant : frais mensuels",
+        "finding": "L’entreprise A a augmenté ses frais. L’entreprise B reste la moins chère."
+      },
+      "telecom": {
+        "name": "Télécoms",
+        "item": "Fibre 500 Mb/s : prix mensuel",
+        "finding": "L’entreprise B a baissé son prix et devient la moins chère."
+      },
+      "software": {
+        "name": "Logiciels",
+        "item": "Offre équipe : prix mensuel par utilisateur",
+        "finding": "L’entreprise C a augmenté son prix de 25 %."
+      },
+      "travel": {
+        "name": "Voyage",
+        "item": "Chambre double : prix par nuit",
+        "finding": "L’entreprise C a baissé son prix, mais l’entreprise B reste la moins chère."
+      },
+      "jobs": {
+        "name": "Recrutement",
+        "item": "Postes ouverts",
+        "finding": "L’entreprise A a 12 postes ouverts de plus que la semaine dernière."
+      }
+    },
+    "steps": {
+      "choose": {
+        "title": "Choisir",
+        "text": "Indiquez vos concurrents et les pages, flux ou fichiers à suivre."
+      },
+      "collect": {
+        "title": "Collecter",
+        "text": "Sentinelle lit les sources tout de suite ou à intervalles réguliers."
+      },
+      "analyse": {
+        "title": "Analyser",
+        "text": "Les données sont nettoyées, rapprochées et comparées au relevé précédent."
+      },
+      "share": {
+        "title": "Partager",
+        "text": "Consultez les tableaux de bord, recevez des alertes et exportez des rapports."
+      }
+    },
+    "analyses": {
+      "title": "Les analyses",
+      "comparison": {
+        "title": "Comparaison",
+        "text": "La même offre, côte à côte, chez chaque concurrent."
+      },
+      "changes": {
+        "title": "Changements",
+        "text": "Ce qui a augmenté, baissé ou est apparu depuis le dernier relevé."
+      },
+      "swot": {
+        "title": "SWOT",
+        "text": "Forces, faiblesses, opportunités et menaces tirées des données collectées."
+      },
+      "trends": {
+        "title": "Actualités et tendances",
+        "text": "Les sujets et les concurrents dont parle la presse."
+      }
+    },
+    "trust": {
+      "title": "Des données vérifiables",
+      "proof": {
+        "title": "Sources conservées",
+        "text": "Remontez d’un résultat à la donnée et à la page enregistrée."
+      },
+      "responsible": {
+        "title": "Collecte prudente",
+        "text": "Sentinelle suit robots.txt et limite la fréquence de ses visites."
+      },
+      "history": {
+        "title": "Historique complet",
+        "text": "Chaque relevé garde les réglages avec lesquels il a été fait."
+      }
+    }
   }
 }

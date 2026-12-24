@@ -39,7 +39,7 @@ for (const [lang, dir, theme, projects] of [
     await page.locator("aside").getByRole("link", { name: projects }).click();
     await page.waitForLoadState("networkidle");
     await scan("projects");
-    await page.locator('main input[type="search"]').fill("(demo)");      // the gallery names only the project in front
+    await page.locator('main input[type="search"]').fill("(demo)");
     await page.locator("main a", { hasText: "(demo)" }).first().click();
     for (const tab of ["overview", "configuration", "collection", "executions", "data", "analysis", "dashboards", "documents", "alerts", "agents", "reports"]) {
       const link = page.locator(`main nav a[href$="/${tab}"]`);
@@ -90,14 +90,15 @@ test("a project can start from a template, whatever the AI settings", async ({ p
 
 test("a visitor sees the public page, then logs in", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Suivez les prix");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("whatever your sector");
   await page.waitForLoadState("networkidle");
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" ")}`)).toEqual([]);
-  await page.getByRole("button", { name: "Produit suivant" }).click();
-  await page.getByRole("button", { name: /^Ouvrir le relevé ↗/ }).click();
-  await expect(page.getByRole("heading", { name: /NovaTech/ })).toBeVisible();
-  await page.getByRole("link", { name: /Se connecter/ }).first().click();
+  for (const [sector, item] of [["Banking", "Current account"], ["Recruitment", "Open vacancies"]]) {
+    await page.getByRole("button", { name: sector }).click();
+    await expect(page.getByRole("heading", { name: item })).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/projects");
   await expect(page).toHaveURL(/\/login$/);                             // private pages stay private
@@ -113,23 +114,15 @@ for (const [path, theme] of [["/login", "light"], ["/register", "dark"]]) {
   });
 }
 
-test("the archive searches, changes view and deletes a project", async ({ page }) => {
+test("the project list searches, changes view and deletes a project", async ({ page }) => {
   await login(page, "en", "light");
   const token = await page.evaluate(() => localStorage.getItem("sentinelle.token"));
   const name = `Archive check ${Date.now()}`;
   const made = await page.request.post("/api/projects", { headers: { Authorization: `Bearer ${token}` }, data: { name } });
   expect(made.ok()).toBe(true);
   await page.goto("/projects");
-  const caption = page.locator(".caption h2");
-  const first = await caption.textContent();
-  await page.getByRole("button", { name: "Next project" }).click();
-  await expect(caption).not.toHaveText(first!);
-  await page.keyboard.press("ArrowLeft");
-  await expect(caption).toHaveText(first!);
   await page.getByRole("searchbox", { name: "Search projects" }).fill(name);
-  await expect(caption).toHaveText(name);
-  await page.getByRole("button", { name: "Grid view" }).click();
-  await expect(page.locator(".gridMode .catalogRow")).toHaveCount(1);
+  await expect(page.locator("main h2")).toHaveText([name]);
   await page.getByRole("button", { name: "List view" }).click();
   page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: `Delete ${name}` }).click();

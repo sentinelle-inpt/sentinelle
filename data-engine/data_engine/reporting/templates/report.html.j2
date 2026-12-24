@@ -29,7 +29,7 @@
 {% if comp %}
 <h2>Competitor comparison</h2>
 <p>{{ comp.summary }}</p>
-<table><tr><th>Product</th>{% for c in competitors %}<th>{{ c }}</th>{% endfor %}<th>Cheapest</th><th>Gap</th></tr>
+<table><tr><th>Item</th>{% for c in competitors %}<th>{{ c }}</th>{% endfor %}<th>Cheapest</th><th>Gap</th></tr>
 {% for r in rows %}<tr><td>{{ r.entity }}</td>
   {% for c in competitors %}<td class="num {% if r.gap_pct and c in (r.lowest or [r.cheapest]) %}best{% endif %}">{% if r[c] is not none %}{{ "{:,.0f}".format(r[c]).replace(",", " ") }}{% else %}—{% endif %}</td>{% endfor %}
   <td>{{ r.cheapest or ("Same price" if r.gap_pct == 0 else (r.lowest or ["—"]) | join(", ")) }}</td><td class="num">{% if r.gap_pct is not none %}{{ r.gap_pct }}%{% else %}—{% endif %}</td></tr>{% endfor %}
@@ -41,7 +41,7 @@
 
 {% for r in results if r.analysis_type.value == "price_monitoring" %}
 <h2>Price monitoring</h2><p>{{ r.summary }}</p>
-{% if r.table %}<table><tr><th>Competitor</th><th>Product</th><th>Previous</th><th>Current</th><th>Change</th></tr>
+{% if r.table %}<table><tr><th>Competitor</th><th>Item</th><th>Previous</th><th>Current</th><th>Change</th></tr>
 {% for t in r.table %}<tr><td>{{ t.competitor }}</td><td>{{ t.entity }}</td><td class="num">{{ t.previous if t.previous is not none else "—" }}</td><td class="num">{{ t.current }}</td><td>{{ t.change }}{% if t.change_pct %} ({{ t.change_pct }}%){% endif %}</td></tr>{% endfor %}</table>{% endif %}
 {% endfor %}
 

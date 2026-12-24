@@ -7,11 +7,11 @@ import { cn } from "../lib/cn";
 export { fmtDate, fmtNum, fmtPercent, fmtUsd } from "../lib/format";
 
 export const buttonStyles = cva(
-  "inline-flex items-center justify-center gap-2 rounded-full font-mono text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-brand text-brand-foreground hover:bg-brand/85",
+        primary: "bg-primary text-primary-foreground hover:bg-primary/90",
         secondary: "border border-input bg-card hover:bg-muted",
         danger: "border border-danger/40 bg-card text-danger hover:bg-danger-soft",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -29,10 +29,10 @@ export function Button({ variant, size, className, type = "button", ...p }:
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("min-w-0 rounded-xl border bg-card p-5", className)}>
+    <section className={cn("min-w-0 rounded-xl border bg-card p-5 shadow-xs", className)}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          {title && <h2 className="text-lg font-semibold">{title}</h2>}
+          {title && <h2 className="text-base font-semibold">{title}</h2>}
           {actions}
         </div>
       )}
@@ -90,9 +90,9 @@ export function ErrorBox({ error }: { error: unknown }) {
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <p className="font-mono text-xs text-muted-foreground">{label}</p>
-      <div className="mt-1 text-3xl font-semibold tabular-nums">{value}</div>
+    <div className="rounded-xl border bg-card p-4 shadow-xs">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
       {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
     </div>
   );
