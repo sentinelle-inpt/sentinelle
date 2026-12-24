@@ -13,7 +13,7 @@ from ..common.fx import FxTable
 from sentinelle_contracts import (AnalysisResult, AnalysisType, Evidence, Finding, ProcessedRecord,
                                   RecordType)
 
-METHOD_VERSION = "2.0"        # 2.0: same variant only; amounts converted at the rate of the day they were seen
+METHOD_VERSION = "2.1"        # 2.1: equal lowest prices have no single cheapest seller. 2.0: same variant only; amounts converted at the rate of the day they were seen
 
 
 def _ev(p: ProcessedRecord) -> Evidence:
@@ -69,7 +69,7 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
     mixed: list[str] = []
     index_sum: dict[str, list[float]] = defaultdict(list)
     cheapest_count: dict[str, int] = defaultdict(int)
-    compared = 0
+    compared = same_price = 0
     for entity in sorted(by_entity):
         row = {"entity": entity}
         priced = {c: p for c, p in by_entity[entity].items() if price(p) is not None}
@@ -85,14 +85,17 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
             mixed.append(entity)
         if len(priced) >= 2 and len(currencies) <= 1:
             compared += 1
-            lo_c = min(priced, key=lambda c: price(priced[c]))
-            lo, hi = price(priced[lo_c]), max(price(p) for p in priced.values())
-            row.update(cheapest=lo_c, min_price=lo, max_price=hi, gap_pct=round((hi - lo) / lo * 100, 1))
-            cheapest_count[lo_c] += 1
+            lo, hi = min(price(p) for p in priced.values()), max(price(p) for p in priced.values())
+            lowest = sorted(c for c, p in priced.items() if price(p) == lo)
+            alone = lowest[0] if len(lowest) == 1 else None             # a shared lowest price has no winner
+            row.update(cheapest=alone, lowest=lowest, min_price=lo, max_price=hi, gap_pct=round((hi - lo) / lo * 100, 1))
+            if alone:
+                cheapest_count[alone] += 1
+            same_price += lo == hi
             for c, p in priced.items():
                 index_sum[c].append(price(p) / lo * 100)
         else:
-            row.update(cheapest=None, min_price=None, max_price=None, gap_pct=None)
+            row.update(cheapest=None, lowest=[], min_price=None, max_price=None, gap_pct=None)
         table.append(row)
 
     profile = []
@@ -102,7 +105,14 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
                         "cheapest_on": cheapest_count.get(c, 0),
                         "avg_price_index": round(sum(idx) / len(idx), 1) if idx else None})
 
-    if compared:
+    if same_price:
+        findings.append(Finding(
+            title=f"Same price everywhere on {same_price} of {compared} comparable products",
+            detail="No seller is cheaper on these products.",
+            confidence="high" if compared >= 3 else "medium",
+            evidence=[_ev(p) for r in table if r["lowest"] and r["min_price"] == r["max_price"]
+                      for p in by_entity[r["entity"]].values() if price(p) is not None]))
+    if cheapest_count:
         leader = max(profile, key=lambda r: (r["cheapest_on"], -(r["avg_price_index"] or 999)))
         ev = [_ev(by_entity[r["entity"]][leader["competitor"]]) for r in table
               if r.get("cheapest") == leader["competitor"]]
@@ -110,6 +120,7 @@ def compare_competitors(records: list[ProcessedRecord], *, execution_id: UUID, c
             title=f"{leader['competitor']} is the cheapest on {leader['cheapest_on']} of {compared} comparable products",
             detail=f"Average price index {leader['avg_price_index']} (100 = lowest price on the market).",
             confidence="high" if compared >= 3 else "medium", evidence=ev))
+    if same_price < compared:
         widest = max((r for r in table if r.get("gap_pct") is not None), key=lambda r: r["gap_pct"])
         findings.append(Finding(
             title=f"Largest price gap: {widest['entity']} ({widest['gap_pct']}%)",

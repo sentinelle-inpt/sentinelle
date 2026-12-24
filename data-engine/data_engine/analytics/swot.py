@@ -40,7 +40,7 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
         s, w, o, t = [], [], [], []
 
         cheapest = [r["entity"] for r in rows if r.get("cheapest") == c]
-        dearest = [r["entity"] for r in rows if r.get(c) is not None and r.get(c) == r.get("max_price") and r.get("cheapest") != c]
+        dearest = [r["entity"] for r in rows if r.get(c) is not None and r[c] == r["max_price"] > r["min_price"]]
         if cheapest:
             s.append({"text": f"Cheapest on {len(cheapest)} product(s): {', '.join(cheapest)}",
                       "evidence": [_ev(mine[e]) for e in cheapest if e in mine]})
@@ -68,7 +68,7 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
         gaps = sorted(all_entities - set(mine))
         if gaps:
             o.append({"text": f"Products sold by competitors but not listed here: {', '.join(gaps)}", "evidence": []})
-        close = [r for r in rows if r.get("cheapest") != c and r.get(c) is not None and r.get("min_price")
+        close = [r for r in rows if r.get(c) is not None and r.get("min_price") and r[c] > r["min_price"]
                  and (r[c] - r["min_price"]) / r["min_price"] * 100 <= near_cheapest_pct]
         if close:
             o.append({"text": f"Within {near_cheapest_pct:g}% of the lowest price on " + ", ".join(
@@ -77,8 +77,9 @@ def build_swot(records: list[ProcessedRecord], comparison: AnalysisResult, *, ex
 
         undercut_by: dict[str, int] = defaultdict(int)
         for r in rows:
-            if r.get(c) is not None and r.get("cheapest") not in (None, c):
-                undercut_by[r["cheapest"]] += 1
+            if r.get(c) is not None and r[c] > r["min_price"]:
+                for rival in r["lowest"]:
+                    undercut_by[rival] += 1
         for rival, n in sorted(undercut_by.items(), key=lambda kv: -kv[1]):
             t.append({"text": f"{rival} is cheaper on {n} of the products both sell", "evidence": []})
         for ch in price_changes or []:

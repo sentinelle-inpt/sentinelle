@@ -12,7 +12,7 @@ import MoreAnalyses, { Briefing } from "./MoreAnalyses";
 import SwotSection, { type SwotRow } from "./SwotSection";
 import TrendsSection, { type Share, type TrendRow } from "./TrendsSection";
 
-type Row = Record<string, unknown> & { entity: string; cheapest?: string | null; gap_pct?: number | null; currencies?: string[] };
+type Row = Record<string, unknown> & { entity: string; cheapest?: string | null; lowest?: string[]; gap_pct?: number | null; currencies?: string[] };
 type Profile = { competitor: string; offers: number; cheapest_on: number; avg_price_index: number | null };
 type Finding = { title: string; detail: string; confidence: string; evidence: { source_url: string; raw_record_id: string }[] };
 type Payload = { summary: string; table: Row[]; secondary_table: Profile[]; findings: Finding[]; limitations: string[]; method_version: string };
@@ -87,11 +87,11 @@ export default function AnalysisTab({ projectId, executionId, setExecutionId }: 
               <tr key={r.entity}>
                 <td className="px-3 py-2 font-medium">{r.entity}</td>
                 {competitors.map((c) => (
-                  <td key={c} className={`px-3 py-2 text-end ${r.cheapest === c ? "bg-success-soft font-semibold text-success" : ""}`}>
+                  <td key={c} className={`px-3 py-2 text-end ${r.gap_pct && (r.lowest ?? [r.cheapest]).includes(c) ? "bg-success-soft font-semibold text-success" : ""}`}>
                     {fmtNum(r[c] as number | null)}
                   </td>
                 ))}
-                <td className="px-3 py-2">{r.cheapest ?? ((r.currencies?.length ?? 0) > 1 ? <span className="text-warning">{t("analysis.mixed")}: {r.currencies!.join(", ")}</span> : "—")}</td>
+                <td className="px-3 py-2">{r.cheapest ?? (r.lowest?.length ? (r.gap_pct ? r.lowest.join(", ") : t("analysis.samePrice")) : (r.currencies?.length ?? 0) > 1 ? <span className="text-warning">{t("analysis.mixed")}: {r.currencies!.join(", ")}</span> : "—")}</td>
                 <td className="px-3 py-2 text-end">{r.gap_pct != null ? fmtPercent(r.gap_pct) : "—"}</td>
               </tr>
             ))}

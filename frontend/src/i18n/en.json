@@ -176,6 +176,7 @@
     "record": "record {{id}}",
     "priceChart": "Price per product and competitor",
     "table": "Comparison table",
+    "samePrice": "Same price",
     "cheapest": "Cheapest",
     "gap": "Gap",
     "mixed": "different currencies",

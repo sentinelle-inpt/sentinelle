@@ -178,6 +178,7 @@
     "record": "enregistrement {{id}}",
     "priceChart": "Prix par produit et concurrent",
     "table": "Tableau comparatif",
+    "samePrice": "Même prix",
     "cheapest": "Moins cher",
     "gap": "Écart",
     "mixed": "devises différentes",
