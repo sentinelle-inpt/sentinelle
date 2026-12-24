@@ -24,6 +24,7 @@ from ..common.storage import Storage
 from . import llm
 from .connectors.api_connector import ApiConnector
 from .connectors.crawl4ai_connector import Crawl4AIConnector
+from .connectors.firecrawl_connector import FirecrawlConnector, firecrawl_enabled, split_schema
 from .connectors.playwright_connector import PlaywrightConnector
 from .connectors.rss_connector import RssConnector
 from .safety import DomainRateLimiter, RobotsCache
@@ -32,7 +33,8 @@ MAX_ATTEMPTS = 2
 CONCURRENCY = 3
 CONNECTOR_FOR = {SourceType.STATIC_PAGE: "crawl4ai", SourceType.DYNAMIC_PAGE: "crawl4ai",
                  SourceType.API: "api", SourceType.RSS_FEED: "rss"}
-FALLBACK = {"crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss"}
+PAGE_CONNECTORS = ("firecrawl", "crawl4ai", "playwright")
+FALLBACK = {"firecrawl": "crawl4ai", "crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss"}
 RECORD_TYPE = {"rss": RecordType.NEWS_ARTICLE, "api": RecordType.API_ITEM}
 SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml")}
 
@@ -55,8 +57,8 @@ class State(TypedDict, total=False):
 
 
 def build_graph(storage: Storage):
-    connectors = {"crawl4ai": Crawl4AIConnector(), "playwright": PlaywrightConnector(),
-                  "api": ApiConnector(), "rss": RssConnector()}
+    connectors = {"firecrawl": FirecrawlConnector(), "crawl4ai": Crawl4AIConnector(),
+                  "playwright": PlaywrightConnector(), "api": ApiConnector(), "rss": RssConnector()}
     robots, limiter = RobotsCache(), DomainRateLimiter()
 
     def log(state: State, agent: str, msg: str) -> None:
@@ -66,6 +68,8 @@ def build_graph(storage: Storage):
         jobs: list[Job] = []
         for spec in state["ctx"]["sources"]:
             connector = CONNECTOR_FOR[spec.source_type]
+            if connector == "crawl4ai" and firecrawl_enabled(spec.url):
+                connector = "firecrawl"
             if spec.source_type == SourceType.DYNAMIC_PAGE and not spec.wait_for:
                 spec = spec.model_copy(update={"wait_for": "css:body"})
             outcome = TaskOutcome(source_id=spec.source_id, source_name=spec.name,
@@ -94,19 +98,33 @@ def build_graph(storage: Storage):
         """Optional: the LLM writes the schema of a page that has none.
         It opens the page, so call it only for sources the guard has allowed."""
         spec, out = job["spec"], job["outcome"]
+        crawl = split_schema(spec.extraction_schema)[1]
         try:
             await limiter.wait(spec.url)
-            probe = await connectors["crawl4ai"].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
+            probe = await connectors[out.connector].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
             if not probe.ok:
                 raise RuntimeError(probe.error or "fetch failed")
             schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
                                              f"{objective}. Extract every item card.")
-            job["spec"] = spec.model_copy(update={"extraction_schema": schema})
+            job["spec"] = spec.model_copy(update={
+                "extraction_schema": schema if crawl is None else {**schema, "crawl": crawl}})
             out.notes.append("extraction schema written by the LLM")
             if missing := llm.missing_fields(schema):
                 out.notes.append(f"LLM schema has no {' or '.join(missing)} field: check the extraction schema")
         except Exception as e:  # never stop the run for an optional feature
             out.notes.append(f"LLM schema generation failed: {e}")
+
+    async def allowed_page(job: Job, url: str) -> bool:
+        """Pages discovered by a crawl go through the same checks as the registered URL."""
+        try:
+            validate_url(url)
+            if await robots.can_fetch(url):
+                return True
+            reason = "robots.txt"
+        except UnsafeURLError as e:
+            reason = str(e)
+        job["outcome"].notes.append(f"crawled page dropped: {url} ({reason})")
+        return False
 
     async def collector(state: State) -> State:
         ctx, records = state["ctx"], state["records"]
@@ -115,15 +133,21 @@ def build_graph(storage: Storage):
         async def run(job: Job) -> None:
             out = job["outcome"]
             async with sem:
-                if job["attempts"] == 0 and job["spec"].extraction_schema is None \
-                        and out.connector == "crawl4ai" and llm.llm_config():
+                is_page = out.connector in PAGE_CONNECTORS
+                if job["attempts"] == 0 and is_page and split_schema(job["spec"].extraction_schema)[0] is None \
+                        and llm.llm_config():
                     await write_schema(job, ctx["objective"])
                 spec = job["spec"]
+                schema = spec.extraction_schema
+                if is_page and out.connector != "firecrawl":
+                    schema, crawl = split_schema(schema)
+                    if crawl is not None:
+                        out.notes.append("crawling needs Firecrawl: only the first page was read")
                 await limiter.wait(spec.url)
                 out.status, out.started_at = TaskStatus.RUNNING, _now()
                 job["attempts"] += 1
                 res = await connectors[out.connector].fetch(
-                    spec.url, extraction_schema=spec.extraction_schema, wait_for=spec.wait_for)
+                    spec.url, extraction_schema=schema, wait_for=spec.wait_for)
                 out.finished_at = _now()
                 if not res.ok:
                     out.status, out.error = TaskStatus.FAILED, (res.error or "fetch failed")[:500]
@@ -131,19 +155,26 @@ def build_graph(storage: Storage):
                     return
                 base = f"raw/{ctx['execution_id']}/{spec.source_id}"
                 ext, ctype = SNAPSHOT_EXT.get(out.connector, ("html", "text/html"))
-                raw_key = storage.put(f"{base}/snapshot.{ext}", res.html.encode("utf-8"), ctype)
-                shot_key = storage.put(f"{base}/screenshot.png", res.screenshot_png, "image/png") \
-                    if res.screenshot_png else None
-                items = res.items[: ctx["max_items"]]
-                for item in items:
-                    records.append(ExtractedRecord(
-                        execution_id=ctx["execution_id"], project_id=ctx["project_id"],
-                        config_version=ctx["config_version"], source_id=spec.source_id,
-                        source_url=spec.url, competitor=spec.competitor,
-                        record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
-                        fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
-                out.status, out.error, out.records = TaskStatus.SUCCEEDED, None, len(items)
-                log(state, "collector", f"{spec.name}: HTTP {res.status_code}, {len(items)} items via {out.connector}")
+                pages = [p for p in res.pages if await allowed_page(job, p.url)] if res.pages else [res]
+                count = 0
+                for i, page in enumerate(pages):               # each record points to its own page (evidence)
+                    n = f"-{i + 1}" if i else ""
+                    raw_key = storage.put(f"{base}/snapshot{n}.{ext}", page.html.encode("utf-8"), ctype)
+                    shot_key = storage.put(f"{base}/screenshot{n}.png", page.screenshot_png, "image/png") \
+                        if page.screenshot_png else None
+                    items = page.items[: ctx["max_items"] - count]
+                    count += len(items)
+                    for item in items:
+                        records.append(ExtractedRecord(
+                            execution_id=ctx["execution_id"], project_id=ctx["project_id"],
+                            config_version=ctx["config_version"], source_id=spec.source_id,
+                            source_url=page.url if res.pages else spec.url, competitor=spec.competitor,
+                            record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
+                            fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
+                if res.pages:
+                    out.notes.append(f"{len(pages)} pages crawled")
+                out.status, out.error, out.records = TaskStatus.SUCCEEDED, None, count
+                log(state, "collector", f"{spec.name}: HTTP {res.status_code}, {count} items via {out.connector}")
 
         await asyncio.gather(*(run(j) for j in state["jobs"] if j["outcome"].status == TaskStatus.PENDING))
         return {"jobs": state["jobs"], "records": records, "log": state["log"]}
@@ -154,7 +185,7 @@ def build_graph(storage: Storage):
             if out.status == TaskStatus.FAILED and job["attempts"] < MAX_ATTEMPTS \
                     and FALLBACK[out.connector] != out.connector:
                 out.connector, out.status = FALLBACK[out.connector], TaskStatus.PENDING
-                out.notes.append(f"retried with connector '{out.connector}'")
+                out.notes.append(f"retried with connector '{out.connector}' ({(out.error or 'failed')[:150]})")
                 log(state, "validator", f"{spec.name}: retry with {out.connector}")
                 continue
             if out.status != TaskStatus.SUCCEEDED:

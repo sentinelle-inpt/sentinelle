@@ -9,6 +9,7 @@
 |---|---|
 | `data-engine/data_engine/acquisition/agent.py` | The 5-agent LangGraph workflow: Planner → Safety Guard → Collector → Validator (retry loop) → Handoff |
 | `acquisition/safety.py` | robots.txt cache, per-domain rate limit, bot User-Agent; SSRF from `contracts` (check #2, right before fetching) |
+| `acquisition/connectors/firecrawl_connector.py` | Optional (`FIRECRAWL_API_KEY`): public pages through Firecrawl, and multi-page crawls with a `"crawl"` key in the extraction schema. Falls back to Crawl4AI |
 | `acquisition/connectors/crawl4ai_connector.py` | Pages through Crawl4AI (Playwright inside): JavaScript rendering, CSS-schema extraction, screenshot |
 | `acquisition/connectors/playwright_connector.py` | Plain Playwright fallback; the place for clicks, scrolling, "load more" |
 | `acquisition/connectors/api_connector.py`, `rss_connector.py` | Official JSON APIs (GET, keys from `.env`) and RSS/Atom feeds |

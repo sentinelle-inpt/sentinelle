@@ -15,6 +15,7 @@ class FetchResult:
     items: list[dict[str, Any]] = field(default_factory=list)   # structured rows
     screenshot_png: Optional[bytes] = None
     error: Optional[str] = None
+    pages: list["FetchResult"] = field(default_factory=list)    # multi-page crawl: one result per page
 
 
 class BaseConnector(ABC):
