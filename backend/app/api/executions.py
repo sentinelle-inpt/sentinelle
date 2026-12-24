@@ -7,13 +7,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..configs import new_execution
 from ..core.config import settings
 from ..core.db import get_db
 from ..models import (AnalysisResult, DataRecord, Execution, Project, ProcessedRecord, Report)
 from ..schemas import (AnalysisResultOut, ExecutionDetail, ExecutionOut, ProcessedPage, ProcessedRecordOut,
                        RawPage, RawRecordOut, ReportOut)
 from .deps import get_execution, get_project
-from .projects import latest_config, validation_errors
+from .projects import validation_errors
 
 router = APIRouter(prefix="/api", tags=["executions"])
 
@@ -25,16 +26,12 @@ def launch(background: BackgroundTasks, project: Project = Depends(get_project),
     errors = validation_errors(db, project)                     # R-06: validate before launching
     if errors:
         raise HTTPException(422, {"message": "The project is not ready to run", "errors": errors})
-    cfg = latest_config(db, project)
-    ex = Execution(project_id=project.id, config_id=cfg.id, config_version=cfg.version, status="pending")
-    db.add(ex)
-    project.status = "active"
-    db.commit()
+    ex = new_execution(db, project)
     from ..pipeline import start_execution                     # imported late: keeps Celery optional for tests
     if settings.celery_eager:
-        background.add_task(start_execution, ex.id)            # no Redis: run after the response is sent
+        background.add_task(start_execution, ex.id, ex.organisation_id)            # no Redis: run after the response is sent
     else:
-        start_execution(ex.id)                                 # enqueues the Celery chain and returns at once
+        start_execution(ex.id, ex.organisation_id)                                 # enqueues the Celery chain and returns at once
     return ex
 
 
@@ -104,4 +101,4 @@ def evidence_file(key: str, ex: Execution = Depends(get_execution)):
     try:
         return Response(get_storage().get(key), media_type=media)
     except Exception:
-        raise HTTPException(404, "File not found")
+        raise HTTPException(404, "File not found") from None

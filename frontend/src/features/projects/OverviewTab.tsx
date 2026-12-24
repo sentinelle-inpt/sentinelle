@@ -1,147 +1,78 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { api, type Overview, type ProcessedRecord, type S } from '../../api/client'
-import { Card, Empty, ErrorBox, Icon, Stat, human } from '../../components/ui'
-import { useExecution, useExecutions, pickExecution, active } from '../executions/useExecutions'
-import ExecutionPicker from '../executions/ExecutionPicker'
-import type { TabProps } from './ProjectPage'
+// Overview: key figures, records by competitor and points to check in one run (owner: M2).
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { api, type Overview, type Page, type ProcessedRecord } from "../../api/client";
+import { Badge, Card, Empty, ErrorBox, Stat, fmtDate, fmtNum } from "../../components/ui";
+import ExecutionPicker from "../executions/ExecutionPicker";
+import { pickExecution, useExecution, useExecutions } from "../executions/useExecutions";
+import type { TabProps } from "./ProjectPage";
 
-export function summarize(records: ProcessedRecord[]) {
-  const counts = new Map<string, number>()
-  let missing = 0
-  for (const record of records) {
-    const name = record.competitor || 'Unassigned'
-    counts.set(name, (counts.get(name) ?? 0) + 1)
-    if (record.record_type === 'product_offer' && record.price == null) missing++
-  }
-  return { groups: [...counts].sort((a, b) => b[1] - a[1]), missing }
+const SHOWN = 200;
+
+export function countByCompetitor(records: Pick<ProcessedRecord, "competitor">[]): [string | null, number][] {
+  const counts = new Map<string | null, number>();
+  for (const { competitor } of records) counts.set(competitor || null, (counts.get(competitor || null) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]);
 }
-export default function OverviewTab({
-  overview,
-  projectId,
-  executionId,
-  setExecutionId,
-}: TabProps & { overview: Overview }) {
-  const runs = useExecutions(projectId)
-  const run = pickExecution(runs.data, executionId ?? overview.latest_execution?.id)
-  const detail = useExecution(run?.id)
+
+export default function OverviewTab({ overview, projectId, executionId, setExecutionId }: TabProps & { overview?: Overview }) {
+  const { t } = useTranslation();
+  const list = useExecutions(projectId);
+  const run = pickExecution(list.data, executionId);
+  const active = run?.status === "pending" || run?.status === "running";
+  const detail = useExecution(run?.id);
   const records = useQuery({
-    queryKey: ['dashboard', run?.id, run?.status],
-    enabled: !!run && !active(run),
-    queryFn: () =>
-      api.get<S['ProcessedPage']>('/api/executions/' + run!.id + '/processed?limit=200'),
-  })
-  const { groups, missing } = summarize(records.data?.items ?? [])
-  const quality = detail.data?.quality
-  const warnings = Array.isArray(quality?.warnings) ? quality.warnings.map(String) : []
-  const alerts = [
-    ...warnings,
-    missing === 1 ? '1 offer has no price.' : missing ? missing + ' offers have no price.' : '',
-    detail.data?.error,
-  ].filter(Boolean)
-  const root = '/projects/' + projectId + '/'
-  const suffix = run ? '?run=' + run.id : ''
+    queryKey: ["overview-records", run?.id, run?.status], enabled: !!run && !active,
+    queryFn: () => api.get<Page<ProcessedRecord>>(`/api/executions/${run!.id}/processed?limit=${SHOWN}`),
+  });
+  if (!overview) return null;
+  const last = overview.latest_execution;
+  const groups = countByCompetitor(records.data?.items ?? []);
+  const warnings = [...((detail.data?.quality?.warnings as string[] | undefined) ?? []), ...(detail.data?.error ? [detail.data.error] : [])];
+  const link = "text-sm text-primary hover:underline";
   return (
-    <div className="stack">
-      <div className="row between">
-        {run ? (
-          <ExecutionPicker list={runs.data ?? []} value={run.id} onChange={setExecutionId} />
-        ) : (
-          <span>{overview.project.description}</span>
-        )}
-        <Link className="btn primary" to={root + 'executions' + suffix}>
-          <Icon name="play" />
-          View executions
-        </Link>
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label={t("overview.sources")} value={overview.sources} />
+        <Stat label={t("overview.executions")} value={overview.executions} />
+        <Stat label={t("overview.configuration")} value={overview.config_version ? `v${overview.config_version}` : "—"} sub={t("overview.versioned")} />
+        <Stat label={t("overview.latest")} value={last ? <Badge value={last.status} /> : "—"} sub={last ? fmtDate(last.created_at) : t("overview.neverRun")} />
       </div>
-      {overview.latest_execution && (
-        <Link className="textLink" to={root + 'executions?run=' + overview.latest_execution.id}>
-          Latest execution · {human(overview.latest_execution.status)} ·{' '}
-          {overview.latest_execution.stage} · v{overview.latest_execution.config_version} →
-        </Link>
-      )}
-      <div className="stats">
-        <Stat label="Sources" value={overview.sources} />
-        <Stat label="Executions" value={runs.data?.length ?? overview.executions} />
-        <Stat label="Run configuration" value={run ? 'v' + run.config_version : '—'} />
-        <Stat label="Processed records" value={records.data?.total ?? '—'} />
-      </div>
-      <ErrorBox error={runs.error || detail.error || records.error} />
-      {!run && !runs.isLoading && (
-        <Empty>
-          Check{' '}
-          <Link className="textLink" to={root + 'configuration'}>
-            configuration and sources
-          </Link>
-          , then launch your first execution.
-        </Empty>
-      )}
-      {run && (
-        <div className="columns reverse">
-          <Card
-            title="Competitor comparison"
-            actions={
-              <Link className="textLink" to={root + 'data' + suffix}>
-                Explore data →
-              </Link>
-            }
-          >
-            <p>
-              Processed records by competitor
-              {records.data && records.data.total > records.data.items.length
-                ? ' · first ' + records.data.items.length + ' only'
-                : ''}
-            </p>
-            {groups.map(([name, n]) => (
-              <div className="bar" key={name}>
-                <span>{name}</span>
-                <div>
-                  <i style={{ width: (n / groups[0][1]) * 100 + '%' }} />
-                </div>
-                <b>{n}</b>
-              </div>
-            ))}
-            {!groups.length && (
-              <Empty>
-                {active(run)
-                  ? 'Collection is in progress.'
-                  : records.isLoading
-                    ? 'Loading records…'
-                    : 'No processed records for this execution.'}
-              </Empty>
-            )}
+      <ErrorBox error={list.error ?? detail.error ?? records.error} />
+      {run && <>
+        <ExecutionPicker list={list.data!} value={run.id} onChange={setExecutionId} />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2" title={t("overview.byCompetitor")}
+            actions={<Link className={link} to={`/projects/${projectId}/data`}>{t("overview.toData")}</Link>}>
+            {groups.length ? (
+              <ul className="space-y-4">
+                {groups.map(([name, n]) => (
+                  <li key={name ?? ""} className="grid grid-cols-[minmax(0,1fr)_minmax(0,3fr)_3rem] items-center gap-3 text-sm">
+                    <bdi className="truncate">{name ?? t("overview.unassigned")}</bdi>
+                    <span aria-hidden className="h-3 overflow-hidden rounded-sm bg-muted"><span className="block h-full bg-primary" style={{ width: `${(n / groups[0][1]) * 100}%` }} /></span>
+                    <span className="text-end font-medium tabular-nums">{fmtNum(n)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <Empty>{active ? t("overview.collecting") : records.isLoading ? t("common.loading") : t("overview.noRecords")}</Empty>}
+            {!!records.data && records.data.total > SHOWN && <p className="mt-4 text-xs text-muted-foreground">{t("overview.firstOnly", { shown: SHOWN, total: records.data.total })}</p>}
           </Card>
-          <Card title="Alerts">
-            {alerts.length ? (
-              alerts.map((a, i) => (
-                <p key={i} className="notice">
-                  {a}
-                </p>
-              ))
-            ) : (
-              <p>{active(run) ? 'Checking records…' : 'No alerts reported for this execution.'}</p>
-            )}
-            <Link className="textLink" to={root + 'reports' + suffix}>
-              View reports →
-            </Link>
+          <Card title={t("overview.toCheck")}>
+            {warnings.length
+              ? <ul className="space-y-2">{warnings.map((w) => <li key={w} dir="auto" className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">{w}</li>)}</ul>
+              : <p className="text-sm text-muted-foreground">{active || detail.isLoading ? t("common.loading") : t("overview.nothingToCheck")}</p>}
           </Card>
         </div>
-      )}
-      {run && (
-        <Card
-          title="Intelligence analysis"
-          actions={
-            <Link className="textLink" to={root + 'analysis' + suffix}>
-              Open analysis →
-            </Link>
-          }
-        >
-          <p>
-            Execution {run.id.slice(0, 8)} · {human(run.status)} · configuration v
-            {run.config_version}
-          </p>
-        </Card>
-      )}
+      </>}
+      <Card title={t("overview.about")}>
+        <p dir="auto" className="text-sm text-foreground">{overview.project.description || t("projects.noDescription")}</p>
+        {overview.project.industry && <p className="mt-2 text-sm text-muted-foreground">{t("overview.market", { name: overview.project.industry })}</p>}
+        <div className="mt-4 flex gap-3">
+          <Link className={link} to={`/projects/${projectId}/executions`}>{t("overview.toRuns")}</Link>
+          {last && <Link className={link} to={`/projects/${projectId}/analysis`}>{t("overview.toAnalysis")}</Link>}
+        </div>
+      </Card>
     </div>
-  )
+  );
 }

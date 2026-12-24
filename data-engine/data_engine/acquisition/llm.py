@@ -12,21 +12,6 @@ import os
 
 from crawl4ai import JsonCssExtractionStrategy, LLMConfig
 
-from ..processing.pipeline import NAME_FIELDS, PRICE_FIELDS
-
-# The processing stage finds values by field name, so the LLM must not invent its own.
-TARGET_EXAMPLE = '{"product_name": "Galaxy S26 128 Go", "price_raw": "8 999 MAD"}'
-FIELD_RULES = """
-Name the fields exactly as follows, whatever the language of the page:
-- product_name: name or model of the product
-- price_raw: current selling price, as displayed (not the old or crossed-out price)
-Add these fields only if the page shows them:
-- availability: stock status
-- storage: storage capacity
-- description: short text about the product
-- product_url: link to the product page (type "attribute", attribute "href")
-Any other useful field: a short English snake_case name."""
-
 
 def llm_config() -> LLMConfig | None:
     provider = os.getenv("LLM_PROVIDER", "").strip()
@@ -47,11 +32,4 @@ def generate_css_schema(html: str, query: str) -> dict:
     cfg = llm_config()
     if cfg is None:
         raise RuntimeError("no LLM configured (set LLM_PROVIDER in .env)")
-    return JsonCssExtractionStrategy.generate_schema(html=html[:60_000], query=query + FIELD_RULES,
-                                                     target_json_example=TARGET_EXAMPLE, llm_config=cfg)
-
-
-def missing_fields(schema: dict) -> list[str]:
-    """Essential fields that processing would not find in the rows of this schema."""
-    names = {f.get("name") for f in schema.get("baseFields", []) + schema.get("fields", [])}
-    return [accepted[0] for accepted in (NAME_FIELDS, PRICE_FIELDS) if not names.intersection(accepted)]
+    return JsonCssExtractionStrategy.generate_schema(html=html[:60_000], query=query, llm_config=cfg)

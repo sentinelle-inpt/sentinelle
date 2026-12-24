@@ -23,3 +23,10 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+
+# test output
+frontend/test-results/
+frontend/playwright-report/
+.coverage
+coverage.xml
+site/

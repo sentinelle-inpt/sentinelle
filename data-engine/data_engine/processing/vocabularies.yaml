@@ -1,0 +1,36 @@
+# Wordings found on websites. Data, not code: add a language or a currency here.
+currencies:            # code: regular expressions, tried in this order on lower-case text
+  MAD: ['\bmad\b', '\bdhs?\b', '\bdirhams?\b', 'درهم']
+  EUR: ['€', '\beur\b', '\beuros?\b']
+  GBP: ['£', '\bgbp\b']
+  CAD: ['\bcad\b', 'c\$']
+  USD: ['\$', '\busd\b']
+  CHF: ['\bchf\b']
+  TND: ['\btnd\b', '\bdt\b']
+  DZD: ['\bdzd\b', '\bda\b']
+  AED: ['\baed\b']
+  SAR: ['\bsar\b']
+  XOF: ['\bxof\b', '\bf ?cfa\b']
+three_decimals: [TND, KWD, BHD, OMR, JOD, IQD, LYD]   # currencies divided in 1000
+
+enums:
+  availability:
+    # Tried in this order, the most specific first
+    on_request: [prix sur demande, sur demande, on request, contact sales, nous contacter]
+    on_order: [sur commande, on order, pre-order, précommande, precommande]
+    out_of_stock: [rupture, épuisé, épuisée, epuise, out of stock, indisponible, sold out, unavailable, غير متوفر, غير متاح, نفد]
+    in_stock: [en stock, disponible, disponibles, in stock, available, oui, "yes", متوفر, متاح]
+  billing_period:
+    yearly: [year, yearly, annually, per year, /yr, annuel, par an, /an, سنويا]
+    monthly: [month, monthly, per month, /mo, mois, mensuel, par mois, /mois, شهريا]
+  contract:
+    permanent: [cdi, permanent, full-time permanent, دائم]
+    fixed_term: [cdd, fixed term, fixed-term, temporary]
+    internship: [internship, intern, تدريب]
+    freelance: [freelance, contractor, indépendant]
+
+negated:               # enum: label found after a negation -> what it really means
+  availability: {in_stock: out_of_stock}
+booleans:
+  "true": ["yes", oui, "true", included, inclus, نعم, ✓, ✔]
+  "false": ["no", non, "false", not included, non inclus, لا, ✗, ✘, "-"]

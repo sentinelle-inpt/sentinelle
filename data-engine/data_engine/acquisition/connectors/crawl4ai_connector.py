@@ -16,9 +16,16 @@ from crawl4ai import (AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfi
 from ..safety import USER_AGENT
 from .base import BaseConnector, FetchResult
 
+# No direct route around the guard: loopback included, and no peer-to-peer UDP from WebRTC.
+PROXY_ARGS = ["--proxy-bypass-list=<-loopback>",
+              "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]
 
-def _browser_config() -> BrowserConfig:
+
+def _browser_config(proxy: str | None) -> BrowserConfig:
     kwargs = dict(headless=True, user_agent=USER_AGENT, verbose=False)
+    if proxy:
+        # "<-loopback>": Chromium normally skips the proxy for localhost, which would skip the guard
+        kwargs.update(proxy_config={"server": proxy}, extra_args=PROXY_ARGS)
     # Use an installed Chrome instead of Playwright's bundled Chromium if asked
     # (e.g. BROWSER_CHANNEL=chrome). Leave empty for the default.
     channel = os.getenv("BROWSER_CHANNEL", "")
@@ -30,7 +37,8 @@ def _browser_config() -> BrowserConfig:
 class Crawl4AIConnector(BaseConnector):
     name = "crawl4ai"
 
-    def __init__(self) -> None:
+    def __init__(self, proxy: str | None = None) -> None:
+        super().__init__(proxy)
         self._crawler: AsyncWebCrawler | None = None
         self._lock = asyncio.Lock()
 
@@ -39,7 +47,7 @@ class Crawl4AIConnector(BaseConnector):
         # and shared, instead of each task starting (and closing) its own.
         async with self._lock:
             if self._crawler is None:
-                crawler = AsyncWebCrawler(config=_browser_config())
+                crawler = AsyncWebCrawler(config=_browser_config(self.proxy))
                 await crawler.start()
                 self._crawler = crawler
         return self._crawler
@@ -61,7 +69,8 @@ class Crawl4AIConnector(BaseConnector):
             items = json.loads(res.extracted_content) if res.extracted_content else []
             shot = base64.b64decode(res.screenshot) if res.screenshot else None
             return FetchResult(url=url, ok=True, status_code=res.status_code, html=res.html or "",
-                               items=items if isinstance(items, list) else [items], screenshot_png=shot)
+                               items=items if isinstance(items, list) else [items], screenshot_png=shot,
+                               final_url=res.redirected_url or url)
         except Exception as e:  # connectors never raise: the orchestrator decides
             return FetchResult(url=url, ok=False, error=f"{type(e).__name__}: {e}")
 

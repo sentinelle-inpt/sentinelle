@@ -33,3 +33,15 @@ def test_unsafe_urls_are_refused(url):
 def test_demo_allow_list(monkeypatch):
     monkeypatch.setenv("SSRF_ALLOW_HOSTS", "demo-sites")
     assert validate_url("http://demo-sites/novatel.html", resolve=False)
+
+
+@pytest.mark.parametrize("url", [
+    "http://100.64.0.1/",                         # carrier-grade NAT: not "private" for Python
+    "http://[::ffff:127.0.0.1]/",                 # IPv4 loopback written as IPv6
+    "http://[64:ff9b::7f00:1]/",                  # loopback through NAT64
+    "http://[::1]/", "http://0.0.0.0/", "http://2130706433/",
+    "http://example.com:99999/",
+])
+def test_disguised_addresses_are_refused(url):
+    with pytest.raises(UnsafeURLError):
+        validate_url(url)

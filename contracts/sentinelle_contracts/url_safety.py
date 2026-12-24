@@ -1,8 +1,9 @@
-"""Shared SSRF validator (decision DQ-03).
+"""Shared SSRF policy.
 
-Called twice for every URL:
-  1. by the backend when a user registers a source (M1),
-  2. by the acquisition worker right before fetching it (M3), because DNS can change.
+Applied at two moments:
+  1. by the backend when a user registers a source (`validate_url`),
+  2. by the egress guard for EVERY connection a collector opens, including redirects and page
+     sub-resources (`resolve_public`), because a safe page can redirect to an unsafe address.
 """
 from __future__ import annotations
 
@@ -25,9 +26,34 @@ def _allowed_hosts() -> set[str]:
     return {h.strip().lower() for h in os.getenv("SSRF_ALLOW_HOSTS", "").split(",") if h.strip()}
 
 
-def _forbidden(ip: ipaddress._BaseAddress) -> bool:
-    return (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
-            or ip.is_reserved or ip.is_unspecified)
+def _forbidden(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address):
+        inner = ip.ipv4_mapped or ip.sixtofour
+        if inner is not None:                       # an IPv4 address dressed as IPv6
+            return _forbidden(inner)
+        if ip in ipaddress.ip_network("64:ff9b::/96"):   # NAT64
+            return _forbidden(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+    # not is_global also covers ranges is_private misses, such as 100.64.0.0/10 (carrier NAT)
+    return not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+
+
+def resolve_public(host: str, port: int) -> list[str]:
+    """Resolve a host and return its addresses, or raise if the policy refuses any of them.
+    Callers must connect to a returned address, not to the name, so DNS cannot change in between."""
+    host = host.strip("[]").lower().rstrip(".")
+    trusted = host in _allowed_hosts()
+    if not trusted and port not in (80, 443):
+        raise UnsafeURLError(f"port {port} is not allowed (80/443 only)")
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError) as e:
+        raise UnsafeURLError(f"host '{host}' cannot be resolved") from e
+    addresses = list(dict.fromkeys(str(i[4][0]) for i in infos))
+    if not trusted:
+        for a in addresses:
+            if _forbidden(ipaddress.ip_address(a.split("%")[0])):
+                raise UnsafeURLError(f"host resolves to a forbidden address ({a})")
+    return addresses
 
 
 def validate_url(url: str, *, resolve: bool = True) -> str:
@@ -40,18 +66,14 @@ def validate_url(url: str, *, resolve: bool = True) -> str:
         raise UnsafeURLError("the URL has no host")
     if parsed.username or parsed.password:
         raise UnsafeURLError("credentials inside the URL are not allowed")
+    try:
+        port = parsed.port
+    except ValueError as e:
+        raise UnsafeURLError("the port is not valid") from e
     if host in _allowed_hosts():
         return url                                  # demo allow-list
-    if parsed.port not in ALLOWED_PORTS:
-        raise UnsafeURLError(f"port {parsed.port} is not allowed (80/443 only)")
-    if not resolve:
-        return url
-    try:
-        infos = socket.getaddrinfo(host, parsed.port or 443, proto=socket.IPPROTO_TCP)
-    except socket.gaierror as e:
-        raise UnsafeURLError(f"host '{host}' cannot be resolved") from e
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if _forbidden(ip):
-            raise UnsafeURLError(f"host resolves to a forbidden address ({ip})")
+    if port not in ALLOWED_PORTS:
+        raise UnsafeURLError(f"port {port} is not allowed (80/443 only)")
+    if resolve:
+        resolve_public(host, port or (443 if parsed.scheme == "https" else 80))
     return url
