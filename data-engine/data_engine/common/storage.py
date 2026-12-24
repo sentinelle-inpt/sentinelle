@@ -44,7 +44,10 @@ class MinioStorage:
         try:
             self.s3.head_bucket(Bucket=self.bucket)
         except Exception:
-            self.s3.create_bucket(Bucket=self.bucket)
+            try:
+                self.s3.create_bucket(Bucket=self.bucket)
+            except self.s3.exceptions.BucketAlreadyOwnedByYou:
+                pass                    # another execution created it at the same moment
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)

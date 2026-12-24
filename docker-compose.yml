@@ -35,7 +35,8 @@ services:
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
 
   minio:                                # object storage (owner: M4 Hibattullah)
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest   # minio/minio can no longer be pulled from Docker Hub
+    user: "0:0"                         # like the old image: keeps existing miniodata volumes writable
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
