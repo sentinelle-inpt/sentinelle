@@ -4,7 +4,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from sentinelle_contracts import ProjectConfig as ConfigSettings
@@ -62,6 +62,8 @@ def update_project(body: ProjectPatch, project: Project = Depends(get_project), 
 
 @router.delete("/projects/{project_id}", status_code=204)
 def delete_project(project: Project = Depends(get_project), db: Session = Depends(get_db)):
+    # Runs first: each one points to the configuration version it used, which the database refuses to drop before it.
+    db.execute(delete(Execution).where(Execution.project_id == project.id))
     db.delete(project)
     db.commit()
     return Response(status_code=204)

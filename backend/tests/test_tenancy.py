@@ -161,3 +161,21 @@ def test_the_organisation_does_not_leak_through_the_pool(pg):
         assert db.scalar(select(func.count()).select_from(m.Project)) == 1
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM projects")).scalar() == 0
+
+
+@needs_pg                                            # SQLite does not enforce the foreign keys that made this fail
+def test_a_project_with_runs_can_be_deleted():
+    from app.api.projects import delete_project
+    with temporary_database() as (owner, app):
+        upgrade(owner)
+        engine = create_engine(app)
+        make = sessionmaker(engine, class_=TenantSession, expire_on_commit=False, autoflush=False)
+        ids = _populate(make, "a")                   # one row in every table, all from one project
+        with make() as db:
+            set_tenant(db, ids["org"], ids["user"])
+            delete_project(db.get(m.Project, ids["project"]), db)
+        with make() as db:
+            set_tenant(db, ids["org"], ids["user"])
+            for model in (m.Project, m.ProjectConfig, m.Execution, m.DataRecord, m.AnalysisResult):
+                assert db.scalar(select(func.count()).select_from(model)) == 0
+        engine.dispose()
