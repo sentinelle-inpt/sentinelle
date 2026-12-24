@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     # Encrypts the API keys that users store. Losing it means entering those keys again.
     credentials_key: str = Field(default="", repr=False)
     search_api_key: str = Field(default="", alias="BRAVE_SEARCH_API_KEY", repr=False)     # empty: no web search
+    smtp_host: str = ""                                       # empty: no e-mail
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = Field(default="", repr=False)
+    smtp_from: str = "sentinelle@localhost"
+    smtp_tls: bool = True
     agent_max_cost_usd: float = Field(default=1.0, ge=0)      # spending cap of a single agent run
 
     @field_validator("cors_origins", mode="before")

@@ -46,7 +46,7 @@ const TONE = {
   info: "bg-info-soft text-info", accent: "bg-accent text-accent-foreground", neutral: "bg-muted text-muted-foreground",
 };
 const STATUS: Record<string, keyof typeof TONE> = {
-  completed: "success", ready: "success", reading: "info", done: "success", waiting: "warning", succeeded: "success", in_stock: "success", rising: "success",
+  completed: "success", sent: "success", ready: "success", reading: "info", done: "success", waiting: "warning", succeeded: "success", in_stock: "success", rising: "success",
   partially_completed: "warning", partial: "warning", on_order: "warning", on_request: "warning", down: "warning", currency_changed: "warning",
   approved: "success", imported: "success", proposed: "accent", drift: "danger", content: "info",
   failed: "danger", out_of_stock: "danger", falling: "danger", running: "info", active: "accent", new: "accent",

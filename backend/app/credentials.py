@@ -21,12 +21,17 @@ def lock(value: str) -> str:
     return _box().encrypt(value.encode()).decode()
 
 
+def open_secret(value: str) -> str | None:
+    try:
+        return _box().decrypt(value.encode()).decode()
+    except InvalidToken:
+        return None
+
+
 def unlocked(db: Session) -> dict[str, tuple[str, str]]:
     """name -> (host, key) for the current organisation. A key that cannot be read is left out: its source then says so."""
     out: dict[str, tuple[str, str]] = {}
     for c in db.scalars(select(Credential)):
-        try:
-            out[c.name] = (c.host, _box().decrypt(c.secret.encode()).decode())
-        except InvalidToken:
-            continue
+        if (key := open_secret(c.secret)) is not None:
+            out[c.name] = (c.host, key)
     return out

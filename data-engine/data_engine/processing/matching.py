@@ -53,3 +53,20 @@ def canonical_names(names: list[str], *, ignore_words: Iterable[str] = (), units
             best = name or max((display_name(n, units) for n in members), key=lambda s: (len(s.split()), len(s)))
             mapping.update(dict.fromkeys(members, best))
     return mapping
+
+
+def uncertain_pairs(new: Iterable[str], known: Iterable[str], *, ignore_words: Iterable[str] = (), units: dict[str, str] | None = None,
+                    threshold: int = 95, lowest: int = 80) -> list[tuple[str, str, int]]:
+    """(known name, new name, likeness): close enough to ask a person, too different to join alone."""
+    ignore_words, known = list(ignore_words), list(known)
+    keys = {n: model_key(n, ignore_words, units) for n in [*known, *new]}
+    out = []
+    for i, n in enumerate(names := list(dict.fromkeys(new))):
+        for k in [*(k for k in known if k not in names), *names[:i]]:
+            a, b = keys[k], keys[n]
+            if not a or not b or re.findall(r"\d+", a) != re.findall(r"\d+", b):
+                continue
+            score = round(max(fuzz.ratio(a, b), fuzz.token_sort_ratio(a, b)))
+            if lowest <= score and fuzz.ratio(a, b) < threshold:
+                out.append((k, n, score))
+    return out

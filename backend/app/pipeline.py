@@ -34,8 +34,10 @@ from .configs import read_settings
 from .core.db import SessionLocal
 from .core.tenancy import set_tenant
 from .credentials import unlocked
+from .delivery import watch
 from .fx import fx_table
 from .llm import gateway, llm_settings
+from .matching import aliases, ask
 from .models import (AnalysisResult, Collection, DataRecord, DataSource, Entity, Execution, Observation, ProcessedRecord,
                      Project, ProjectConfig, Report, Task)
 from .sources import note_changes, propose_new_rules
@@ -216,8 +218,11 @@ def process(execution_id: str, organisation_id: str) -> str:
             known: dict[str, list[str]] = {}
             for kind, name in entities:
                 known.setdefault(kind, []).append(name)
+            joined = aliases(db, ex.project_id)
+            for kind, names in joined.items():                 # still recognised, then renamed
+                known.setdefault(kind, []).extend(n for n in names if n not in known[kind])
             started = _now()
-            out = process_records(raw, default_currency=cfg.analysis.currency, entity_types=cfg.entity_types, known=known)
+            out = process_records(raw, default_currency=cfg.analysis.currency, entity_types=cfg.entity_types, known=known, aliases=joined)
             for p in out.records:
                 db.add(ProcessedRecord(id=p.processed_id, execution_id=eid, raw_record_id=p.raw_record_id,
                                        source_id=p.source_id, competitor=p.competitor, record_type=p.record_type.value,
@@ -229,11 +234,17 @@ def process(execution_id: str, organisation_id: str) -> str:
                                        keywords=p.keywords, attributes=p.attributes, source_url=p.source_url))
             db.flush()
             _observe(db, ex, out.records, entities)
+            fresh: dict[str, set[str]] = {}
+            for p in out.records:
+                if p.entity and p.entity_type and p.entity not in known.get(p.entity_type, []):
+                    fresh.setdefault(p.entity_type, set()).add(p.entity)
+            asked = ask(db, ex.project_id, cfg.entity_types, fresh, known)
             ex.quality = out.quality.model_dump()
             db.add(Task(execution_id=eid, source_name="All records", task_type="processing", status="succeeded",
                         records=len(out.records), notes=out.quality.warnings, started_at=started, finished_at=_now()))
             ex.log = [*ex.log, f"{_now():%H:%M:%S} processing: {len(out.records)} records, "
-                               f"{out.quality.duplicates_removed} duplicates removed"]
+                               f"{out.quality.duplicates_removed} duplicates removed"
+                               + (f", {asked} pair(s) of similar names to review" if asked else "")]
             db.commit()
         return execution_id
     except Cancelled:
@@ -269,6 +280,7 @@ def analyse(execution_id: str, organisation_id: str) -> str:
                                    fx=fx_table(db, cfg.analysis.max_rate_age_days),
                                    ignore_words=[w for t in cfg.entity_types for w in t.ignore_words],
                                    history=_history(db, ex), extra=_tone(db, ex, cfg, current))
+            watch(db, ex, ZoneInfo(cfg.collection.timezone), current, previous, results)
             for r in results:
                 db.add(AnalysisResult(execution_id=eid, config_id=ex.config_id, config_version=ex.config_version,
                                       analysis_type=r.analysis_type.value, payload=r.model_dump(mode="json")))

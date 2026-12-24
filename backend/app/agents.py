@@ -4,13 +4,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
 from fastapi import BackgroundTasks
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from data_engine.acquisition.extraction import PageRules, RuleField, simplify_html, try_rules
@@ -20,9 +20,11 @@ from sentinelle_contracts import ProjectPlan
 from sentinelle_llm import LLMError
 
 from .core.config import settings
+from .core.crossing import organisations
 from .dashboards import catalogue, save_design
+from .delivery import queue
 from .llm import gateway
-from .models import AgentRun, AgentStep, DataSource, LlmCall, PageChange, PlanSuggestion, Project, SourceProposal
+from .models import AgentRun, AgentStep, AnalysisResult, DataSource, Execution, LlmCall, MatchReview, PageChange, PlanSuggestion, Project, SourceProposal
 from .pipeline import tenant_session
 from .worker import celery_app
 
@@ -77,7 +79,51 @@ def _designer_tools(db: Session, run: AgentRun) -> Tools:
     return {"catalogue": lambda: catalogue(db, project)}
 
 
-TOOLS: dict[str, Callable[[Session, AgentRun], Tools]] = {"scout": _scout_tools, "extractor": _extractor_tools, "designer": _designer_tools}
+def _writer_tools(db: Session, run: AgentRun) -> Tools:
+    def findings() -> list[dict[str, Any]]:
+        last = db.scalar(select(Execution.id).where(Execution.project_id == run.project_id, Execution.status.in_(["completed", "partially_completed"]))
+                         .order_by(Execution.created_at.desc()).limit(1))
+        out: list[dict[str, Any]] = []
+        for r in db.scalars(select(AnalysisResult).where(AnalysisResult.execution_id == last, AnalysisResult.analysis_type != "briefing")):
+            for f in r.payload.get("findings", [])[:8]:
+                links = [e["source_url"] for e in f.get("evidence", []) if str(e.get("source_url", "")).startswith("http")]
+                out.append({"id": f"f{len(out) + 1}", "analysis": r.analysis_type, "title": f["title"], "detail": f["detail"], "confidence": f["confidence"],
+                            "source_url": links[0] if links else ""})
+        return out[:60]
+    return {"findings": findings}
+
+
+def _matcher_tools(db: Session, run: AgentRun) -> Tools:
+    def pairs() -> list[dict[str, str]]:
+        rows = db.scalars(select(MatchReview).where(MatchReview.project_id == run.project_id, MatchReview.status == "pending", MatchReview.opinion.is_(None))
+                          .order_by(MatchReview.score.desc()).limit(100))
+        return [{"id": str(r.id), "a": r.name_a, "b": r.name_b} for r in rows]
+    return {"pairs": pairs}
+
+
+def _save_opinions(db: Session, run: AgentRun, state: dict[str, Any]) -> dict[str, Any]:
+    for o in state["opinions"]:
+        r = db.get(MatchReview, UUID(o["id"]))
+        if r and r.project_id == run.project_id and r.status == "pending":
+            r.opinion, r.opinion_reason = o["answer"], o["reason"]
+    return {"compared": len(state["opinions"])}
+
+
+def _keep_text(db: Session, run: AgentRun, state: dict[str, Any]) -> dict[str, Any]:
+    out = {k: state[k] for k in ("segments", "sources", "dropped")}
+    if run.agent == "analyst":
+        return out
+    if not state.get("approved"):
+        return {**out, "approved": False}
+    project = db.get(Project, run.project_id)
+    text = "".join(s["text"] for s in state["segments"])
+    message = {"type": "report", "id": str(run.id), "project": project.name if project else "", "title": "Report", "items": state["sources"],
+               "lines": [x.strip() for x in text.split("\n") if x.strip()]}
+    return {**out, "approved": True, "sent_to": queue(db, message, None)}
+
+
+TOOLS: dict[str, Callable[[Session, AgentRun], Tools]] = {"scout": _scout_tools, "extractor": _extractor_tools, "designer": _designer_tools,
+                                                                 "analyst": _writer_tools, "report_writer": _writer_tools, "matcher": _matcher_tools}
 
 
 # ---- what to do with the result of each agent
@@ -119,7 +165,8 @@ def _apply_rules(db: Session, run: AgentRun, state: dict[str, Any]) -> dict[str,
 
 
 FINISH: dict[str, Callable[[Session, AgentRun, dict[str, Any]], dict[str, Any]]] = {
-    "planner": _save_plan, "scout": _save_proposals, "extractor": _apply_rules, "designer": save_design}
+    "planner": _save_plan, "scout": _save_proposals, "extractor": _apply_rules, "designer": save_design, "analyst": _keep_text, "report_writer": _keep_text,
+    "matcher": _save_opinions}
 
 
 def start_run(db: Session, background: BackgroundTasks, agent: str, data: dict[str, Any], *, project_id: UUID | None = None,
@@ -142,16 +189,21 @@ def enqueue(background: BackgroundTasks | None, run: AgentRun, decision: dict[st
 def run_agent_task(run_id: str, organisation_id: str, decision: dict[str, Any] | None = None) -> None:
     with _session(organisation_id) as db:
         run = db.get(AgentRun, UUID(run_id))
-        if run is None or run.status not in ("pending", "waiting"):
+        if run is None:
             return
-        run.status = "running"
+        mine = db.execute(update(AgentRun).where(AgentRun.id == run.id, AgentRun.status.in_(["pending", "waiting"]))
+                          .values(status="running", touched_at=datetime.now(timezone.utc)).execution_options(synchronize_session=False))
         db.commit()
+        if mine.rowcount != 1:  # type: ignore[attr-defined]
+            return                                      # another worker has it, or it is over
+        db.refresh(run)
         position = db.scalar(select(func.count()).select_from(AgentStep).where(AgentStep.run_id == run.id)) or 0
 
         def note(kind: str, name: str, detail: dict[str, Any]) -> None:
             nonlocal position
             position += 1
             db.add(AgentStep(run_id=run.id, position=position, kind=kind, name=name, detail=detail))
+            run.touched_at = datetime.now(timezone.utc)
             db.commit()
 
         def save(state: dict[str, Any]) -> None:
@@ -186,3 +238,28 @@ def run_agent_task(run_id: str, organisation_id: str, decision: dict[str, Any] |
         if run.status != "waiting":
             run.finished_at = datetime.now(timezone.utc)
         db.commit()
+
+
+STALLED_AFTER, MAX_RESTARTS = timedelta(minutes=20), 2          # longer than any agent may run
+
+
+@celery_app.task(name="agents.recover")  # type: ignore[untyped-decorator]
+def recover() -> int:
+    """A worker that dies leaves its run "running" for ever. The run starts again after its last finished step.
+    An answer given just before the crash is not kept: the agent asks again."""
+    limit, count = datetime.now(timezone.utc) - STALLED_AFTER, 0
+    for org in organisations("stalled_runs", limit):
+        with _session(org) as db:
+            for run in db.scalars(select(AgentRun).where(AgentRun.status.in_(["running", "pending"]), AgentRun.touched_at <= limit)).all():
+                again = run.restarts < MAX_RESTARTS
+                mine = db.execute(update(AgentRun).where(AgentRun.id == run.id, AgentRun.touched_at == run.touched_at).values(
+                    status="pending" if again else "failed", restarts=AgentRun.restarts + 1, touched_at=datetime.now(timezone.utc),
+                    error=None if again else "The agent stopped several times without finishing.").execution_options(synchronize_session=False))
+                db.commit()
+                if again and mine.rowcount == 1:  # type: ignore[attr-defined]
+                    if settings.celery_eager:
+                        run_agent_task(str(run.id), org)
+                    else:
+                        run_agent_task.delay(str(run.id), org)
+                    count += 1
+    return count

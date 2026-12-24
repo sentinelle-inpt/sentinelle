@@ -21,7 +21,8 @@ export default function HomePage() {
     .sort((a, b) => b.latest_execution!.finished_at!.localeCompare(a.latest_execution!.finished_at!))[0];
   const results = useQuery({ queryKey: ["results", last?.latest_execution?.id], enabled: !!last,
     queryFn: () => api.get<AnalysisResult[]>(`/api/executions/${last!.latest_execution!.id}/results`) });
-  const findings = (results.data ?? []).flatMap((r) => (r.payload as { findings: Finding[] }).findings).slice(0, 5);
+  const briefing = results.data?.filter((r) => r.analysis_type === "briefing") ?? [];      // it already chose the best ones
+  const findings = (briefing.length ? briefing : results.data ?? []).flatMap((r) => (r.payload as { findings: Finding[] }).findings).slice(0, 5);
 
   return (
     <div className="space-y-8">

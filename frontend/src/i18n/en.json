@@ -92,7 +92,9 @@
     "reports": "Reports",
     "collection": "Collection",
     "documents": "Documents",
-    "dashboards": "Dashboards"
+    "dashboards": "Dashboards",
+    "alerts": "Alerts",
+    "agents": "Agents"
   },
   "overview": {
     "sources": "Sources",
@@ -333,7 +335,11 @@
     "drift": "layout changed",
     "content": "content changed",
     "ready": "ready",
-    "reading": "being read"
+    "reading": "being read",
+    "sent": "sent",
+    "same": "same",
+    "different": "different",
+    "unsure": "unsure"
   },
   "start": {
     "describe": "Describe what you want to watch",
@@ -455,7 +461,10 @@
     "planner": "Planner",
     "scout": "Source Scout",
     "extractor": "Rule writer",
-    "designer": "Dashboard Designer"
+    "designer": "Dashboard Designer",
+    "analyst": "Analyst",
+    "report_writer": "Report Writer",
+    "matcher": "Matcher"
   },
   "agentStep": {
     "propose": "Write a proposal",
@@ -471,7 +480,11 @@
     "read_page": "Open the page",
     "try_rules": "Try the rules",
     "extract": "Call the model",
-    "catalogue": "Read the names of measures and competitors"
+    "catalogue": "Read the names of measures and competitors",
+    "gather": "Read the findings",
+    "findings": "Findings of the last run",
+    "compare": "Compare the names",
+    "pairs": "Names waiting for review"
   },
   "stepKind": {
     "step": "Step",
@@ -654,5 +667,67 @@
     "notStated": "not stated",
     "availability": "In stock",
     "calculation": "Calculation"
+  },
+  "alertKind": {
+    "price_change": "Price change",
+    "threshold": "Price limit crossed",
+    "new_item": "New item",
+    "out_of_stock": "Out of stock",
+    "news_spike": "News spike",
+    "bad_tone": "Negative news (AI)"
+  },
+  "direction": {
+    "any": "up or down",
+    "down": "down",
+    "up": "up",
+    "below": "below",
+    "above": "above"
+  },
+  "channelKind": {
+    "email": "E-mail",
+    "slack": "Slack",
+    "teams": "Microsoft Teams",
+    "webhook": "Webhook"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "none": "No alert yet.",
+    "read": "Mark as read",
+    "rules": "Rules",
+    "rulesHint": "Checked after each run, against the run before.",
+    "add": "Add",
+    "kind": "When",
+    "direction": "Direction",
+    "percent": "At least, in %",
+    "value": "Limit",
+    "competitor": "Competitor",
+    "sendTo": "Send to",
+    "quiet": "No message from (hour)",
+    "quietTo": "to (hour)",
+    "channels": "Where messages go",
+    "channelsHint": "Shared by your organisation. Addresses are encrypted and never shown again.",
+    "target": "Address",
+    "secret": "Secret to sign messages (16+)",
+    "test": "Send a test",
+    "tested": "Test sent.",
+    "noChannel": "Shown here only"
+  },
+  "agentsTab": {
+    "approvals": "Waiting for you",
+    "approve": "Approve and send",
+    "reject": "Do not send",
+    "sendsTo_one": "Goes to {{count}} channel of your organisation.",
+    "sendsTo_other": "Goes to all {{count}} channels of your organisation.",
+    "write": "Texts by AI",
+    "writeHint": "Written from the last run's findings only. Each statement leads to its source.",
+    "analyst": "Explain the last run",
+    "report_writer": "Prepare a summary to send",
+    "names": "Same item or not?",
+    "namesHint": "These names look alike. “Same” joins them everywhere, past and future. It cannot be undone here.",
+    "same": "Same",
+    "different": "Different",
+    "opinion": "AI: {{answer}}. {{reason}}",
+    "askOpinion": "Ask the AI for an opinion",
+    "noRuns": "No agent has worked on this project yet."
   }
 }

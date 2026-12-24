@@ -65,6 +65,17 @@ The `beat` service ticks once a minute and the workers start what is due. Two be
 
 `BRAVE_SEARCH_API_KEY` (paid) lets the Scout search the web. Search queries, which contain words from the objective, are then sent to Brave. Without a key the model proposes addresses from memory and a program checks each one.
 
+## Messages
+
+E-mail needs `SMTP_HOST` and the settings next to it. Slack and Teams use the address of an incoming webhook. Outgoing messages pass through the same guard as collection: private addresses and redirects are refused.
+
+A **webhook** receives JSON, with these headers:
+
+- `X-Sentinelle-Delivery`: identifier. The same one can arrive twice; ignore repeats.
+- `X-Sentinelle-Timestamp` and `X-Sentinelle-Signature`: `v1=` followed by the HMAC-SHA256 of `<timestamp>.<body>` with the secret of the channel. Refuse old timestamps.
+
+An agent left unfinished by a crash starts again within 25 minutes, after its last finished step, at most twice.
+
 ## Documents and search by meaning
 
 Search by words always works. Set `EMBEDDING_MODEL` to add search by meaning. With a hosted provider, the text of every document is sent to it; with Ollama it stays on your machine. After changing the model, upload the documents again: vectors of different models cannot be compared.

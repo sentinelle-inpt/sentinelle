@@ -39,6 +39,11 @@ export type SourceRow = S["SourceRow"];
 export type Dashboard = S["DashboardOut"];
 export type DashboardDetail = S["DashboardDetail"];
 export type DataAnswer = S["DataAnswer"];
+export type Channel = S["ChannelOut"];
+export type AlertRule = S["RuleOut"];
+export type AlertRuleIn = S["RuleIn"];
+export type Alert = S["AlertOut"];
+export type MatchReview = S["ReviewOut"];
 export type Page<T> = { total: number; items: T[] };
 
 const TOKEN_KEY = "sentinelle.token";

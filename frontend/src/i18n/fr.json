@@ -94,7 +94,9 @@
     "reports": "Rapports",
     "collection": "Collecte",
     "documents": "Documents",
-    "dashboards": "Tableaux de bord"
+    "dashboards": "Tableaux de bord",
+    "alerts": "Alertes",
+    "agents": "Agents"
   },
   "overview": {
     "sources": "Sources",
@@ -336,7 +338,11 @@
     "drift": "mise en page modifiée",
     "content": "contenu modifié",
     "ready": "prêt",
-    "reading": "en lecture"
+    "reading": "en lecture",
+    "sent": "envoyé",
+    "same": "identique",
+    "different": "différent",
+    "unsure": "incertain"
   },
   "start": {
     "describe": "Décrivez ce que vous voulez suivre",
@@ -458,7 +464,10 @@
     "planner": "Planificateur",
     "scout": "Éclaireur",
     "extractor": "Rédacteur de règles",
-    "designer": "Concepteur de tableaux"
+    "designer": "Concepteur de tableaux",
+    "analyst": "Analyste",
+    "report_writer": "Rédacteur",
+    "matcher": "Rapprocheur de noms"
   },
   "agentStep": {
     "propose": "Rédiger une proposition",
@@ -474,7 +483,11 @@
     "read_page": "Ouvrir la page",
     "try_rules": "Essayer les règles",
     "extract": "Appeler le modèle",
-    "catalogue": "Lecture des noms de mesures et de concurrents"
+    "catalogue": "Lecture des noms de mesures et de concurrents",
+    "gather": "Lecture des constats",
+    "findings": "Constats de la dernière exécution",
+    "compare": "Comparaison des noms",
+    "pairs": "Noms à vérifier"
   },
   "stepKind": {
     "step": "Étape",
@@ -657,5 +670,67 @@
     "notStated": "non précisé",
     "availability": "En stock",
     "calculation": "Calcul"
+  },
+  "alertKind": {
+    "price_change": "Variation de prix",
+    "threshold": "Seuil de prix franchi",
+    "new_item": "Nouvel article",
+    "out_of_stock": "Rupture de stock",
+    "news_spike": "Pic d'actualité",
+    "bad_tone": "Actualité négative (IA)"
+  },
+  "direction": {
+    "any": "hausse ou baisse",
+    "down": "baisse",
+    "up": "hausse",
+    "below": "sous",
+    "above": "au-dessus de"
+  },
+  "channelKind": {
+    "email": "E-mail",
+    "slack": "Slack",
+    "teams": "Microsoft Teams",
+    "webhook": "Webhook"
+  },
+  "alerts": {
+    "title": "Alertes",
+    "none": "Aucune alerte.",
+    "read": "Marquer comme lues",
+    "rules": "Règles",
+    "rulesHint": "Vérifiées après chaque exécution, par rapport à la précédente.",
+    "add": "Ajouter",
+    "kind": "Quand",
+    "direction": "Sens",
+    "percent": "Au moins, en %",
+    "value": "Seuil",
+    "competitor": "Concurrent",
+    "sendTo": "Envoyer à",
+    "quiet": "Aucun message de (heure)",
+    "quietTo": "à (heure)",
+    "channels": "Destination des messages",
+    "channelsHint": "Partagées par votre organisation. Les adresses sont chiffrées et ne sont plus affichées.",
+    "target": "Adresse",
+    "secret": "Secret de signature (16+)",
+    "test": "Envoyer un test",
+    "tested": "Test envoyé.",
+    "noChannel": "Affichée ici seulement"
+  },
+  "agentsTab": {
+    "approvals": "En attente de votre accord",
+    "approve": "Approuver et envoyer",
+    "reject": "Ne pas envoyer",
+    "sendsTo_one": "Envoyé vers {{count}} destination de votre organisation.",
+    "sendsTo_other": "Envoyé vers les {{count}} destinations de votre organisation.",
+    "write": "Textes par l'IA",
+    "writeHint": "Rédigés uniquement à partir des derniers constats. Chaque affirmation mène à sa source.",
+    "analyst": "Expliquer la dernière exécution",
+    "report_writer": "Préparer une synthèse à envoyer",
+    "names": "Même article ou non ?",
+    "namesHint": "Ces noms se ressemblent. « Identique » les réunit partout, passé et futur. Cela ne peut pas être annulé ici.",
+    "same": "Identique",
+    "different": "Différent",
+    "opinion": "IA : {{answer}}. {{reason}}",
+    "askOpinion": "Demander l'avis de l'IA",
+    "noRuns": "Aucun agent n'a encore travaillé sur ce projet."
   }
 }

@@ -2,7 +2,7 @@
 
 Competitive intelligence platform: describe what to watch, collect public data responsibly, and get comparisons, trends and reports where every figure links back to the page it came from.
 
-**Status:** version 2, phases 0 to 5 of 8 (up to dashboards), waiting for review. See the [roadmap](docs/roadmap-v2.md) for what exists and what is planned.
+**Status:** version 2, phases 0 to 6 of 8 (up to agents and alerts), waiting for review. See the [roadmap](docs/roadmap-v2.md) for what exists and what is planned.
 
 ## Run it
 

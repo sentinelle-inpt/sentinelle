@@ -16,6 +16,12 @@ x-python-env: &python-env
   JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
   CREDENTIALS_KEY: ${CREDENTIALS_KEY:-}
   BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-sentinelle@localhost}
+  SMTP_TLS: ${SMTP_TLS:-1}
   DEMO_SITE_URL: http://demo-sites
   SSRF_ALLOW_HOSTS: demo-sites          # DEMO ONLY: lets the worker reach the local fictional shops
   CORS_ORIGINS: http://localhost:5183

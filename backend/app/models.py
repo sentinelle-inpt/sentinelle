@@ -290,6 +290,8 @@ class AgentRun(TenantOwned, Base):
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    touched_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), default=now, nullable=True)      # last sign of life
+    restarts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     steps: Mapped[list[AgentStep]] = relationship(cascade="all, delete-orphan", order_by="AgentStep.position")
 
 
@@ -488,3 +490,77 @@ class DashboardVersion(TenantOwned, Base):
     spec: Mapped[dict[str, Any]] = mapped_column(JSON)
     user_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+# --------------------------------------------------------------------------- alerts, messages, names to compare
+class Channel(TenantOwned, Base):
+    """Where messages go. The address is encrypted: whoever knows a webhook address can write to it."""
+    __tablename__ = "channels"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(10))                           # email slack teams webhook
+    target: Mapped[str] = mapped_column(Text)
+    hint: Mapped[str] = mapped_column(String(120))                          # what may be shown of the address
+    secret: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AlertRule(TenantOwned, Base):
+    __tablename__ = "alert_rules"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    spec: Mapped[dict[str, Any]] = mapped_column(JSON)
+    channel_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    quiet_from: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)      # hours, in the project's time zone
+    quiet_to: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Alert(TenantOwned, Base):
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("rule_id", "execution_id"),)
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    rule_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"), nullable=True)
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    hits: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    read_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    deliveries: Mapped[list[Delivery]] = relationship(order_by="Delivery.created_at")
+
+
+class Delivery(TenantOwned, Base):
+    """One message to one channel, tried again until it is accepted or given up."""
+    __tablename__ = "deliveries"
+    __table_args__ = (Index("ix_deliveries_due", "status", "next_try_at"),)
+    id: Mapped[uuid.UUID] = pk()
+    channel_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("channels.id", ondelete="SET NULL"), nullable=True)
+    alert_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True, nullable=True)
+    message: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10), default="pending")      # pending sent failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    next_try_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MatchReview(TenantOwned, Base):
+    """Two names that look alike. `name_a` is kept if a person says they are the same."""
+    __tablename__ = "match_reviews"
+    __table_args__ = (UniqueConstraint("project_id", "entity_type", "name_a", "name_b"),)
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    entity_type: Mapped[str] = mapped_column(String(40))
+    name_a: Mapped[str] = mapped_column(String(300))
+    name_b: Mapped[str] = mapped_column(String(300))
+    score: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="pending")      # pending same different
+    opinion: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)      # of the AI: same different unsure
+    opinion_reason: Mapped[str] = mapped_column(String(300), default="")
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -37,7 +37,7 @@ for (const [lang, dir, theme, projects] of [
     await scan("home");
     await page.locator("aside").getByRole("link", { name: projects }).click();
     await page.locator("main a", { hasText: "(demo)" }).first().click();
-    for (const tab of ["configuration", "collection", "executions", "data", "analysis", "dashboards", "documents", "reports"]) {
+    for (const tab of ["configuration", "collection", "executions", "data", "analysis", "dashboards", "documents", "alerts", "agents", "reports"]) {
       const link = page.locator(`main nav a[href$="/${tab}"]`);
       await link.click();
       await expect(link).toHaveAttribute("aria-current", "page");      // the new screen is shown, not still loading

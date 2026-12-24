@@ -71,8 +71,10 @@ def _article(r: ExtractedRecord) -> ProcessedRecord:
 
 def process_records(raw: list[ExtractedRecord], default_currency: str | None = None,
                     entity_types: list[EntityType] | None = None,
-                    known: Mapping[str, list[str]] | None = None) -> ProcessingOutput:
-    """`known`: names of the entities the project already has, per entity type."""
+                    known: Mapping[str, list[str]] | None = None,
+                    aliases: Mapping[str, Mapping[str, str]] | None = None) -> ProcessingOutput:
+    """`known`: names of the entities the project already has, per entity type.
+    `aliases`: names that a person said mean another one."""
     types = {t.key: t for t in entity_types or [generic_entity_type()]}
     first = next(iter(types.values()))
     out = [_entity(r, types.get(r.entity_type or "", first), default_currency)
@@ -85,6 +87,7 @@ def process_records(raw: list[ExtractedRecord], default_currency: str | None = N
                                 threshold=et.match_threshold, known=(known or {}).get(key, []))
         for p in rows:
             p.entity = names.get(p.entity or "", p.entity)
+            p.entity = (aliases or {}).get(key, {}).get(p.entity or "", p.entity)
         # A missing variant is filled in only when the entity has exactly one everywhere else.
         variants: dict[str, set[str]] = defaultdict(set)
         for p in rows:

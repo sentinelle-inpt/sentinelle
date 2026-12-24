@@ -51,6 +51,19 @@ Changing a project's settings creates a new version. Earlier runs keep the versi
 
 Choose them at the bottom of **Analysis**; they apply from the next run. A forecast needs 8 days of prices over two weeks, and always shows its method and range.
 
+## Alerts tab
+
+- A **rule** is checked after each run, against the run before: price change, limit crossed, new item, out of stock, news spike, negative news.
+- One run gives at most one alert per rule, whatever the number of items.
+- **Where messages go:** e-mail, Slack, Teams or a webhook. During quiet hours, messages wait until the end of the period.
+- A message that fails is tried again after 1, 5, 30 and 120 minutes, then given up. The reason is shown.
+
+## Agents tab
+
+- **Explain the last run** writes short insights; **Prepare a summary to send** writes one and waits for your approval. Once approved, it goes to every channel of your organisation.
+- **Same item or not?** lists names that look alike. The AI can give an opinion; only you can join them, and joining cannot be undone from the screen.
+- Below, each agent's steps, cost, and the reason if it was stopped.
+
 ## Documents tab
 
 - **Upload** PDF, Word, PowerPoint, Excel, CSV, text or HTML files. They are visible to people who can open the project, never to other organisations.
