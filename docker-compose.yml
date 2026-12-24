@@ -46,6 +46,8 @@ x-python-env: &python-env
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
   EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
   VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+  FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+  FIRECRAWL_MAX_PAGES: ${FIRECRAWL_MAX_PAGES:-10}
   CRAWL4AI_NO_CLOUD_NOTICE: "1"
 
 x-python-image: &python-image

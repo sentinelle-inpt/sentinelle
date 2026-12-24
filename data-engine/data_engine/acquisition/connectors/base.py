@@ -16,6 +16,7 @@ class FetchResult:
     screenshot_png: Optional[bytes] = None
     error: Optional[str] = None
     final_url: Optional[str] = None                             # after redirects
+    pages: list[FetchResult] = field(default_factory=list)      # multi-page crawl: one result per page
 
 
 class BaseConnector(ABC):

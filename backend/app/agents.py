@@ -158,7 +158,8 @@ def _apply_rules(db: Session, run: AgentRun, state: dict[str, Any]) -> dict[str,
     source = db.get(DataSource, UUID(run.input["source_id"]))
     if source is None:
         raise AgentError("The source no longer exists.")
-    source.extraction_schema = state["rules"]
+    crawl = (source.extraction_schema or {}).get("crawl")       # how many pages to read: not the business of the rules
+    source.extraction_schema = state["rules"] if crawl is None else {**state["rules"], "crawl": crawl}
     for change in db.scalars(select(PageChange).where(PageChange.source_id == source.id, PageChange.kind == "drift")):
         change.resolved = True
     return {"approved": True, "items": state["items"]}

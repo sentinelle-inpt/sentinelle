@@ -164,7 +164,7 @@ def validation_errors(db: Session, project: Project) -> list[str]:
     for s in project.sources:
         if s.status != "active":
             continue
-        if s.source_type in (SourceType.STATIC_PAGE.value, SourceType.DYNAMIC_PAGE.value) and not s.extraction_schema:
+        if s.source_type in (SourceType.STATIC_PAGE.value, SourceType.DYNAMIC_PAGE.value) and not (s.extraction_schema or {}).get("baseSelector"):
             errors.append(f"Source '{s.name}' has no extraction schema (what to read on the page).")
     return errors
 

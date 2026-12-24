@@ -44,7 +44,7 @@ export default function ConfigTab({ projectId }: { projectId: string }) {
       saveRules.mutate({ source: editing.source, schema: schema as Record<string, unknown> | null });
     } catch { setBadJson(true); }
   }
-  const needsRules = (s: Source) => s.source_type.endsWith("_page") && !s.extraction_schema;
+  const needsRules = (s: Source) => s.source_type.endsWith("_page") && !s.extraction_schema?.baseSelector;
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">

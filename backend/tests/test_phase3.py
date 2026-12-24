@@ -3,6 +3,7 @@ import http.server
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 import pytest
 from sqlalchemy import create_engine, select, text
@@ -239,3 +240,22 @@ def test_a_changed_page_gets_new_rules_after_approval(client, login, ai, shop):
     assert client.post(decision, headers=h, json={"approved": True}).status_code == 200
     assert client.post(decision, headers=h, json={"approved": True}).status_code == 409
     assert not health()["drifted"] and collect() == 4
+
+
+def test_crawl_settings_need_rules_and_survive_them(client, login, ai, demo_site):
+    h = login("crawl@test.ma")
+    pid = project(client, h)
+    crawl = {"limit": 3}
+    source = client.post(f"/api/projects/{pid}/sources", headers=h, json={
+        "name": "Shop", "url": f"{demo_site}/novatel.html", "source_type": "static_page", "extraction_schema": {"crawl": crawl}}).json()
+    assert client.post(f"/api/projects/{pid}/validate", headers=h).json()["valid"] is False      # pages to read, but no rules yet
+    run = m.AgentRun(agent="extractor", input={"source_id": source["id"]}, state={}, project_id=UUID(pid))
+    rules = {"name": "Shop", "baseSelector": "div.product", "fields": [{"name": "name", "selector": "h2", "type": "text"}]}
+    with SessionLocal() as db:
+        org = db.execute(text("SELECT organisation_id FROM projects WHERE id = :p"), {"p": pid.replace("-", "")}).scalar()
+        set_tenant(db, UUID(str(org)))
+        app.agents._apply_rules(db, run, {"approved": True, "rules": rules, "items": 4})
+        db.commit()
+    saved = client.get(f"/api/projects/{pid}/sources", headers=h).json()[0]["extraction_schema"]
+    assert saved == {**rules, "crawl": crawl}
+    assert client.post(f"/api/projects/{pid}/validate", headers=h).json()["valid"] is True

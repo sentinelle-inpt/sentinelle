@@ -100,7 +100,7 @@ def simplify_html(html: str, limit: int = 60_000) -> str:
         c.extract()
     for tag in soup.find_all(True):
         tag.attrs = {k: v if k == "class" else str(v)[:80] for k, v in tag.attrs.items()
-                     if k in ("class", "id", "itemprop", "datetime", "content") or k.startswith("data-")}
+                     if k in ("class", "id", "itemprop", "datetime", "content", "title") or k.startswith("data-")}
     return re.sub(r"\s+", " ", str(soup.body or soup))[:limit]
 
 

@@ -52,7 +52,7 @@ export default function HealthCard({ projectId, sources }: { projectId: string; 
                 <td className="px-3 py-2">{fmtDate(h?.last_success)}</td>
                 <td className="px-3 py-2">{h?.drifted ? <Tag tone="danger">{t("collection.drifted")}</Tag> : <Badge value={s.status} />}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-end">{h?.rules_run ? <span className="text-xs text-muted-foreground">{t("collection.writing")}</span>
-                  : llm.data?.enabled && s.source_type.endsWith("_page") && (h?.drifted || !s.extraction_schema) && <Button variant="secondary" disabled={write.isPending} onClick={() => write.mutate(s.id)}>{t("collection.writeRules")}</Button>}</td>
+                  : llm.data?.enabled && s.source_type.endsWith("_page") && (h?.drifted || !s.extraction_schema?.baseSelector) && <Button variant="secondary" disabled={write.isPending} onClick={() => write.mutate(s.id)}>{t("collection.writeRules")}</Button>}</td>
               </tr>
             );
           })}

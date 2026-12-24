@@ -28,6 +28,8 @@ The AI proposes the scope, competitors, attributes to compare, sources, news sea
 
 Each web page needs extraction rules: where each item sits on the page, and where its fields are. In **Configuration & sources**, pages marked *rules missing* need them; select **Extraction rules**. RSS feeds need none. With the AI on, **Collection → Write the rules with AI** prepares them; you see a sample before you approve.
 
+**Several pages of one site** (needs Firecrawl): in **Extraction rules**, add `"crawl": {"limit": 5, "include_paths": ["catalogue/page-.*"]}` next to `baseSelector`. Every record keeps the address of its own page. You can also enter only `{"crawl": {"limit": 5}}` and let the AI write the rest.
+
 Changing a project's settings creates a new version. Earlier runs keep the version they used.
 
 ## Collection tab

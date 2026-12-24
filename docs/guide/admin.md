@@ -60,6 +60,10 @@ SOURCE_KEY_YOUTUBE=www.googleapis.com|your-key
 
 A source then uses `${SOURCE_KEY_YOUTUBE}`, over HTTPS only.
 
+## Firecrawl
+
+`FIRECRAWL_API_KEY` sends public pages through Firecrawl; the addresses you collect are then known to that company. Hosts in `SSRF_ALLOW_HOSTS` stay on the local browser, which also takes over if Firecrawl fails. robots.txt and the crawl delay still apply, and its anti-bot proxies are never used. Each page costs one credit; `FIRECRAWL_MAX_PAGES` (10) limits one crawl.
+
 ## Scheduled runs
 
 The `beat` service ticks once a minute and the workers start what is due. Two beats or several workers are harmless: each slot is claimed once in the database. Without Docker, the API ticks by itself.

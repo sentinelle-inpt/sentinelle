@@ -23,7 +23,9 @@ from sentinelle_contracts import (AcquisitionOutput, ExtractedRecord, RecordType
 from ..common.storage import Storage
 from . import llm
 from .connectors.api_connector import ApiConnector
+from .connectors.base import BaseConnector
 from .connectors.crawl4ai_connector import Crawl4AIConnector
+from .connectors.firecrawl_connector import FirecrawlConnector, firecrawl_enabled, split_schema
 from .connectors.file_connector import FileConnector
 from .connectors.playwright_connector import PlaywrightConnector
 from .connectors.rss_connector import RssConnector
@@ -34,7 +36,7 @@ MAX_ATTEMPTS = 2
 CONCURRENCY = 3
 CONNECTOR_FOR = {SourceType.STATIC_PAGE: "crawl4ai", SourceType.DYNAMIC_PAGE: "crawl4ai",
                  SourceType.API: "api", SourceType.RSS_FEED: "rss", SourceType.FILE: "file"}
-FALLBACK = {"crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss", "file": "file"}
+FALLBACK = {"firecrawl": "crawl4ai", "crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss", "file": "file"}
 RECORD_TYPE = {"rss": RecordType.NEWS_ARTICLE, "api": RecordType.API_ITEM}
 SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml"), "file": ("csv", "text/csv")}
 
@@ -67,10 +69,12 @@ def _observed(item: dict[str, Any], default: datetime) -> datetime:
 
 def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None = None,
                 credentials: dict[str, tuple[str, str]] | None = None):
-    connectors = {"crawl4ai": Crawl4AIConnector(egress.url), "playwright": PlaywrightConnector(egress.url),
+    connectors: dict[str, BaseConnector] = {
+                  "crawl4ai": Crawl4AIConnector(egress.url), "playwright": PlaywrightConnector(egress.url),
                   "api": ApiConnector(egress.url, credentials), "rss": RssConnector(egress.url),
                   "file": FileConnector(storage, f"imports/{project_id}/")}
     robots, limiter = RobotsCache(egress.url), DomainRateLimiter()
+    connectors["firecrawl"] = FirecrawlConnector(egress.url, robots.crawl_delay)
 
     def log(state: State, agent: str, msg: str) -> None:
         state["log"].append(f"[{agent}] {msg}")
@@ -95,6 +99,8 @@ def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None =
                     outcome.notes.append("extraction schema written by the LLM")
                 except Exception as e:  # never stop the run for an optional feature
                     outcome.notes.append(f"LLM schema generation failed: {e}")
+            if connector == "crawl4ai" and firecrawl_enabled(spec.url):
+                connector = outcome.connector = "firecrawl"
             log(state, "planner", f"{spec.name}: {spec.source_type.value} -> {connector}")
             jobs.append(Job(spec=spec, outcome=outcome, attempts=0))
         return {"jobs": jobs, "log": state["log"]}
@@ -119,6 +125,17 @@ def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None =
             log(state, "guard", f"allowed {spec.url}")
         return {"jobs": state["jobs"], "log": state["log"]}
 
+    async def allowed_page(job: Job, url: str) -> bool:
+        """Pages discovered by a crawl go through the same checks as the registered URL."""
+        try:
+            validate_url(url)
+            why = await robots.check(url)
+        except UnsafeURLError as e:
+            why = str(e)
+        if why:
+            job["outcome"].notes.append(f"crawled page dropped: {url} ({why})")
+        return not why
+
     async def collector(state: State) -> State:
         ctx, records = state["ctx"], state["records"]
         sem = asyncio.Semaphore(CONCURRENCY)
@@ -126,11 +143,16 @@ def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None =
         async def run(job: Job) -> None:
             spec, out = job["spec"], job["outcome"]
             async with sem:
+                schema = spec.extraction_schema
+                if out.connector in ("crawl4ai", "playwright"):
+                    schema, crawl = split_schema(schema)
+                    if crawl is not None:
+                        out.notes.append("crawling needs Firecrawl: only the first page was read")
                 await limiter.wait(spec.url, robots.crawl_delay(spec.url))
                 out.status, out.started_at = TaskStatus.RUNNING, _now()
                 job["attempts"] += 1
                 res = await connectors[out.connector].fetch(
-                    spec.url, extraction_schema=spec.extraction_schema, wait_for=spec.wait_for)
+                    spec.url, extraction_schema=schema, wait_for=spec.wait_for)
                 out.finished_at = _now()
                 if res.ok and (res.status_code or 200) >= 400:      # an error page is not data
                     res.ok, res.error = False, f"HTTP {res.status_code}"
@@ -144,20 +166,28 @@ def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None =
                     return
                 base = f"raw/{ctx['execution_id']}/{spec.source_id}"
                 ext, ctype = SNAPSHOT_EXT.get(out.connector, ("html", "text/html"))
-                raw_key = storage.put(f"{base}/snapshot.{ext}", res.html.encode("utf-8"), ctype)
-                shot_key = storage.put(f"{base}/screenshot.png", res.screenshot_png, "image/png") \
-                    if res.screenshot_png else None
-                items = res.items if out.connector == "file" else res.items[: ctx["max_items"]]
-                for item in items:
-                    records.append(ExtractedRecord(
-                        execution_id=ctx["execution_id"], project_id=ctx["project_id"],
-                        config_version=ctx["config_version"], source_id=spec.source_id,
-                        source_url=spec.url, competitor=(out.connector == "file" and item.get("competitor")) or spec.competitor,
-                        **({"collected_at": _observed(item, _now())} if out.connector == "file" else {}),
-                        record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
-                        fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
-                out.status, out.error, out.records = TaskStatus.SUCCEEDED, None, len(items)
-                log(state, "collector", f"{spec.name}: HTTP {res.status_code}, {len(items)} items via {out.connector}")
+                pages = [p for p in res.pages if await allowed_page(job, p.url)] if res.pages else [res]
+                count = 0
+                for i, page in enumerate(pages):               # each record points to its own page (evidence)
+                    n = f"-{i + 1}" if i else ""
+                    raw_key = storage.put(f"{base}/snapshot{n}.{ext}", page.html.encode("utf-8"), ctype)
+                    shot_key = storage.put(f"{base}/screenshot{n}.png", page.screenshot_png, "image/png") \
+                        if page.screenshot_png else None
+                    items = page.items if out.connector == "file" else page.items[: ctx["max_items"] - count]
+                    count += len(items)
+                    for item in items:
+                        records.append(ExtractedRecord(
+                            execution_id=ctx["execution_id"], project_id=ctx["project_id"],
+                            config_version=ctx["config_version"], source_id=spec.source_id,
+                            source_url=page.url if res.pages else spec.url,
+                            competitor=(out.connector == "file" and item.get("competitor")) or spec.competitor,
+                            **({"collected_at": _observed(item, _now())} if out.connector == "file" else {}),
+                            record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
+                            fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
+                if res.pages:
+                    out.notes.append(f"{len(pages)} pages crawled")
+                out.status, out.error, out.records = TaskStatus.SUCCEEDED, None, count
+                log(state, "collector", f"{spec.name}: HTTP {res.status_code}, {count} items via {out.connector}")
 
         await asyncio.gather(*(run(j) for j in state["jobs"] if j["outcome"].status == TaskStatus.PENDING))
         return {"jobs": state["jobs"], "records": records, "log": state["log"]}
@@ -168,7 +198,7 @@ def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None =
             if out.status == TaskStatus.FAILED and job["attempts"] < MAX_ATTEMPTS \
                     and FALLBACK[out.connector] != out.connector:
                 out.connector, out.status = FALLBACK[out.connector], TaskStatus.PENDING
-                out.notes.append(f"retried with connector '{out.connector}'")
+                out.notes.append(f"retried with connector '{out.connector}' ({(out.error or 'failed')[:150]})")
                 log(state, "validator", f"{spec.name}: retry with {out.connector}")
                 continue
             if out.status != TaskStatus.SUCCEEDED:
