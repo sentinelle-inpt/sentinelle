@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelle-data-engine"
+version = "1.0.0"
+description = "Pure-Python pipeline stages: acquisition (P3), processing (P4), analytics + reporting (P5)."
+requires-python = ">=3.11"
+dependencies = [
+  "sentinelle-contracts",
+  "httpx>=0.27", "crawl4ai>=0.9.6", "playwright>=1.55", "langgraph>=1.0", "feedparser>=6.0",
+  "rapidfuzz>=3.9", "lingua-language-detector>=2.0",
+  "jinja2>=3.1", "weasyprint>=62",
+  "boto3>=1.34",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+agents = ["mcp>=1.10"]
+
+[tool.setuptools.packages.find]
+include = ["data_engine*"]
+
+[tool.setuptools.package-data]
+"data_engine.reporting" = ["templates/*.j2"]
+
+[tool.pytest.ini_options]
+markers = ["browser: needs a headless browser (Playwright/Chromium)"]

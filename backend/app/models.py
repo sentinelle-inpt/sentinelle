@@ -1,0 +1,195 @@
+"""SQLAlchemy models = the Data Architecture ERD (owner: P1).
+
+USER - WORKSPACE_MEMBER - WORKSPACE - PROJECT - PROJECT_CONFIG / DATA_SOURCE - EXECUTION - TASK
+- COLLECTION - DATA_RECORD - PROCESSED_RECORD - ANALYSIS_RESULT - REPORT
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from sqlalchemy import (JSON, Column, DateTime, Float, ForeignKey, Integer, String, Table, Text,
+                        UniqueConstraint, Uuid)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .core.db import Base
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def pk() -> Mapped[uuid.UUID]:
+    return mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = pk()
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(120), default="")
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    type: Mapped[str] = mapped_column(String(20), default="individual")
+
+
+class WorkspaceMember(Base):
+    __tablename__ = "workspace_members"
+    __table_args__ = (UniqueConstraint("user_id", "workspace_id"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(20), default="owner")
+
+
+class Project(Base):
+    __tablename__ = "projects"
+    id: Mapped[uuid.UUID] = pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="")
+    industry: Mapped[str] = mapped_column(String(120), default="")
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    configs: Mapped[list["ProjectConfig"]] = relationship(back_populates="project", order_by="ProjectConfig.version",
+                                                          cascade="all, delete-orphan")
+    sources: Mapped[list["DataSource"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+
+
+class ProjectConfig(Base):
+    """Immutable once created: editing the configuration creates a new version (R-07)."""
+    __tablename__ = "project_configs"
+    __table_args__ = (UniqueConstraint("project_id", "version"),)
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    project: Mapped[Project] = relationship(back_populates="configs")
+
+
+class DataSource(Base):
+    __tablename__ = "data_sources"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    url: Mapped[str] = mapped_column(String(1000))
+    source_type: Mapped[str] = mapped_column(String(20), default="static_page")
+    competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    extraction_schema: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    wait_for: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    project: Mapped[Project] = relationship(back_populates="sources")
+
+
+class Execution(Base):
+    __tablename__ = "executions"
+    id: Mapped[uuid.UUID] = pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project_configs.id"))
+    config_version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(30), default="pending")
+    stage: Mapped[str] = mapped_column(String(30), default="queued")
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    log: Mapped[list[str]] = mapped_column(JSON, default=list)
+    quality: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    tasks: Mapped[list["Task"]] = relationship(cascade="all, delete-orphan", order_by="Task.started_at")
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    id: Mapped[uuid.UUID] = pk()
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True)
+    source_name: Mapped[str] = mapped_column(String(160), default="")
+    task_type: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    connector: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    records: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Collection(Base):
+    __tablename__ = "collections"
+    id: Mapped[uuid.UUID] = pk()
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20))
+
+
+class DataRecord(Base):
+    __tablename__ = "data_records"
+    id: Mapped[uuid.UUID] = pk()
+    collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"))
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, nullable=True)
+    source_url: Mapped[str] = mapped_column(String(1000))
+    competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    record_type: Mapped[str] = mapped_column(String(30))
+    fields: Mapped[dict[str, Any]] = mapped_column(JSON)
+    raw_storage_key: Mapped[str] = mapped_column(String(500))
+    screenshot_key: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    content_hash: Mapped[str] = mapped_column(String(32))
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ProcessedRecord(Base):
+    __tablename__ = "processed_records"
+    id: Mapped[uuid.UUID] = pk()
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    raw_record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_records.id", ondelete="CASCADE"))
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, nullable=True)
+    competitor: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    record_type: Mapped[str] = mapped_column(String(30))
+    entity: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    currency: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    availability: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    clean_text: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
+    attributes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+
+
+report_results = Table(
+    "report_analysis_results", Base.metadata,
+    Column("report_id", ForeignKey("reports.id", ondelete="CASCADE"), primary_key=True),
+    Column("analysis_result_id", ForeignKey("analysis_results.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class AnalysisResult(Base):
+    __tablename__ = "analysis_results"
+    id: Mapped[uuid.UUID] = pk()
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project_configs.id"))
+    config_version: Mapped[int] = mapped_column(Integer)
+    analysis_type: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Report(Base):
+    __tablename__ = "reports"
+    id: Mapped[uuid.UUID] = pk()
+    execution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("executions.id", ondelete="CASCADE"), index=True)
+    format: Mapped[str] = mapped_column(String(10))
+    storage_key: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    results: Mapped[list[AnalysisResult]] = relationship(secondary=report_results)

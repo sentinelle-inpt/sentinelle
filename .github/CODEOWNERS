@@ -1,0 +1,21 @@
+# Each folder has an owner who must approve changes to it.
+# Replace the @usernames with your real GitHub usernames (see TEAM.md).
+*                                     @P1-github-username
+/contracts/                           @P1-github-username @P3-github-username @P4-github-username @P5-github-username
+/backend/                             @P1-github-username
+/infrastructure/docker/               @P1-github-username
+/docker-compose.yml                   @P1-github-username
+/frontend/                            @P2-github-username
+/frontend/src/features/analysis/      @P5-github-username @P2-github-username
+/frontend/src/features/reports/       @P5-github-username @P2-github-username
+/data-engine/data_engine/acquisition/ @P3-github-username
+/data-engine/data_engine/common/      @P3-github-username
+/infrastructure/demo-sites/           @P3-github-username
+/data-engine/tests/test_acquisition.py @P3-github-username
+/data-engine/data_engine/processing/  @P4-github-username
+/data-engine/tests/test_processing.py @P4-github-username
+/data-engine/data_engine/analytics/   @P5-github-username
+/data-engine/data_engine/reporting/   @P5-github-username
+/data-engine/tests/test_analytics_reporting.py @P5-github-username
+/backend/tests/test_e2e.py            @P5-github-username
+/docs/                                @P5-github-username

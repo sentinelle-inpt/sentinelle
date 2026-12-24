@@ -1,0 +1,43 @@
+# Runs on every pull request: a PR cannot be merged into main if this fails.
+# Each step is skipped while its folder does not exist yet, so the parts can be pushed one by one.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install the parts that exist
+        run: |
+          pip install ruff pytest httpx
+          pip install -e contracts
+          if [ -f data-engine/pyproject.toml ]; then pip install -e "data-engine[test]" && playwright install --with-deps chromium; fi
+          if [ -f backend/pyproject.toml ]; then pip install -e "backend[test]"; fi
+      - name: Lint
+        run: ruff check . --select E,F,W --ignore E501
+      - name: Contracts tests (P1)
+        run: pytest -q contracts/tests
+      - name: Data-engine tests (P3, P4, P5)
+        if: hashFiles('data-engine/tests/*.py') != ''
+        run: pytest -q data-engine/tests
+      - name: Backend + end-to-end tests (P1, P5)
+        if: hashFiles('backend/tests/*.py') != ''
+        run: cd backend && pytest -q tests
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: hashFiles('frontend/package-lock.json') != ''
+        with: { node-version: 22 }
+      - name: Type-check and build (P2)
+        if: hashFiles('frontend/package-lock.json') != ''
+        working-directory: frontend
+        run: npm ci && npm run build
