@@ -1,297 +1,106 @@
-import SourceFields from '../wizard/SourceFields'
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type S, type Project, type Config, type Source } from '../../api/client'
-import {
-  Button,
-  Badge,
-  Card,
-  Field,
-  ErrorBox,
-  Table,
-  Empty,
-  fmtDate,
-  human,
-  useAction,
-} from '../../components/ui'
-import { blank, parseSource, options, split } from '../wizard/model'
+// Configuration & Sources: versioned settings and registered sources (owner: M2).
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type Config, type Source } from "../../api/client";
+import AgentLog from "../agents/AgentLog";
+import { Badge, Button, Card, ErrorBox, Field, Table, Tag, Textarea, fmtDate } from "../../components/ui";
 
 export default function ConfigTab({ projectId }: { projectId: string }) {
-  const cache = useQueryClient()
-  const path = '/api/projects/' + projectId
-  const configs = useQuery({
-    queryKey: ['configs', projectId],
-    queryFn: () => api.get<Config[]>(path + '/configs'),
-  })
-  const sources = useQuery({
-    queryKey: ['sources', projectId],
-    queryFn: () => api.get<Source[]>(path + '/sources'),
-  })
-  const [entry, edit] = useState(blank)
-  const [valid, setValid] = useState(false)
-  const project = useQuery({
-    queryKey: ['project', projectId],
-    queryFn: () => api.get<Project>(path),
-  })
-  const config = useQuery({
-    queryKey: ['config', projectId],
-    queryFn: () => api.get<Config>(path + '/config'),
-  })
-  const action = useAction()
-  const versions = configs.data?.slice().sort((a, b) => b.version - a.version)
-  const current = config.data?.settings
-  const scope = current?.collection
-  async function refresh() {
-    setValid(false)
-    void cache.invalidateQueries({ queryKey: ['projects'] })
-    await Promise.all(
-      ['project', 'config', 'configs', 'sources', 'overview'].map((key) =>
-        cache.invalidateQueries({ queryKey: [key, projectId] }),
-      ),
-    )
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const configs = useQuery({ queryKey: ["configs", projectId], queryFn: () => api.get<Config[]>(`/api/projects/${projectId}/configs`) });
+  const sources = useQuery({ queryKey: ["sources", projectId], queryFn: () => api.get<Source[]>(`/api/projects/${projectId}/sources`) });
+  const latest = configs.data?.[0];
+  const [objective, setObjective] = useState("");
+  // Another version was loaded: show its objective.
+  const [shown, setShown] = useState<string>();
+  if (latest && latest.id !== shown) { setShown(latest.id); setObjective(latest.settings.objective ?? ""); }
+
+  const settings = latest?.settings;
+  const [editing, setEditing] = useState<{ source: Source; text: string }>();
+  const [badJson, setBadJson] = useState(false);
+
+  const saveConfig = useMutation({
+    mutationFn: () => api.put<Config>(`/api/projects/${projectId}/config`, { ...latest?.settings, objective }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["configs", projectId] }); qc.invalidateQueries({ queryKey: ["overview", projectId] }); },
+  });
+  const removeSource = useMutation({
+    mutationFn: (id: string) => api.del(`/api/projects/${projectId}/sources/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sources", projectId] }),
+  });
+
+  const saveRules = useMutation({
+    mutationFn: ({ source, schema }: { source: Source; schema: Record<string, unknown> | null }) =>
+      api.patch<Source>(`/api/projects/${projectId}/sources/${source.id}`, { ...source, extraction_schema: schema }),
+    onSuccess: () => { setEditing(undefined); return qc.invalidateQueries({ queryKey: ["sources", projectId] }); },
+  });
+  function submitRules() {
+    if (!editing) return;
+    try {
+      const schema: unknown = editing.text.trim() ? JSON.parse(editing.text) : null;
+      if (schema !== null && (typeof schema !== "object" || Array.isArray(schema))) throw new Error("not an object");
+      setBadJson(false);
+      saveRules.mutate({ source: editing.source, schema: schema as Record<string, unknown> | null });
+    } catch { setBadJson(true); }
   }
+  const needsRules = (s: Source) => s.source_type.endsWith("_page") && !s.extraction_schema?.baseSelector;
+
   return (
-    <div className="stack">
-      <ErrorBox
-        error={action.error || project.error || config.error || configs.error || sources.error}
-      />
-      {project.data && (
-        <Card title="Project details">
-          <form
-            className="stack"
-            key={project.data.updated_at}
-            onSubmit={(event) => {
-              event.preventDefault()
-              const fields = new FormData(event.currentTarget)
-              const patch: S['ProjectPatch'] = {
-                name: String(fields.get('name')).trim(),
-                description: String(fields.get('description')),
-                industry: String(fields.get('industry')),
-                status: String(fields.get('status')),
-              }
-              action.run(async () => {
-                if (!patch.name || patch.name.length < 2)
-                  throw Error('Use at least two characters for the project name.')
-                await api.patch(path, patch)
-                await refresh()
-              })
-            }}
-          >
-            <div className="pair">
-              <Field label="Project name">
-                <input
-                  name="name"
-                  required
-                  minLength={2}
-                  maxLength={160}
-                  defaultValue={project.data.name}
-                />
-              </Field>
-              <Field label="Industry">
-                <input name="industry" defaultValue={project.data.industry} />
-              </Field>
-              <Field label="Description">
-                <input name="description" defaultValue={project.data.description} />
-              </Field>
-              <Field label="Project status">
-                <select name="status" defaultValue={project.data.status}>
-                  {['draft', 'active', 'archived'].map((v) => (
-                    <option key={v} value={v}>
-                      {human(v)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <div>
-              <Button type="submit" disabled={action.busy}>
-                Save details
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
-      <div className="columns reverse">
-        <Card title="Current configuration">
-          {current && (
-            <form
-              key={config.data?.version}
-              className="stack"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const form = new FormData(event.currentTarget)
-                const get = (name: string) => String(form.get(name) ?? '').trim()
-                const modules = form.getAll('module') as S['AnalysisType'][]
-                action.run(async () => {
-                  if (!modules.length) throw Error('Select at least one analysis.')
-                  const settings: S['ProjectConfig'] = {
-                    ...current,
-                    objective: get('objective'),
-                    analysis: {
-                      ...current.analysis,
-                      modules,
-                      currency: get('currency').toUpperCase(),
-                    },
-                    collection: {
-                      ...scope,
-                      topics: split(get('topics')),
-                      keywords: split(get('keywords')),
-                      language: get('language') || null,
-                      geography: get('geography') || null,
-                      time_range_days: Number(get('days')) || null,
-                      max_items_per_source: Number(get('maximum')),
-                    },
-                  }
-                  await api.put(path + '/config', settings)
-                  await refresh()
-                })
-              }}
-            >
-              <Field
-                label="Business objective"
-                hint="Earlier runs keep their original configuration."
-              >
-                <textarea rows={3} name="objective" defaultValue={current.objective} />
-              </Field>
-              <fieldset>
-                <legend>Analyses</legend>
-                {Object.entries(options).map(([value, title]) => (
-                  <label key={value} className="choice">
-                    <input
-                      type="checkbox"
-                      name="module"
-                      value={value}
-                      defaultChecked={current.analysis?.modules?.includes(
-                        value as S['AnalysisType'],
-                      )}
-                    />
-                    {title}
-                  </label>
-                ))}
-              </fieldset>
-              <Field label="Topics (comma-separated)">
-                <input name="topics" defaultValue={scope?.topics?.join(', ')} />
-              </Field>
-              <Field label="Keywords (comma-separated)">
-                <input name="keywords" defaultValue={scope?.keywords?.join(', ')} />
-              </Field>
-              <div className="pair">
-                <Field label="Region">
-                  <input name="geography" defaultValue={scope?.geography ?? ''} />
-                </Field>
-                <Field label="Language">
-                  <input name="language" defaultValue={scope?.language ?? ''} />
-                </Field>
-                <Field label="Time range (days)">
-                  <input
-                    name="days"
-                    type="number"
-                    min={1}
-                    defaultValue={scope?.time_range_days ?? ''}
-                  />
-                </Field>
-                <Field label="Maximum items per source">
-                  <input
-                    name="maximum"
-                    type="number"
-                    required
-                    min={1}
-                    defaultValue={scope?.max_items_per_source ?? 200}
-                  />
-                </Field>
-                <Field label="Currency">
-                  <input
-                    name="currency"
-                    required
-                    pattern="[a-zA-Z]{3}"
-                    defaultValue={current.analysis?.currency ?? 'MAD'}
-                  />
-                </Field>
-              </div>
-              <Button type="submit" disabled={action.busy}>
-                Save as new version
-              </Button>
-            </form>
+    <div className="grid gap-6 lg:grid-cols-3">
+      <Card title={t("config.current")} className="lg:col-span-2">
+        <div className="space-y-4">
+          <Field label={t("config.objective")} hint={t("config.objectiveHint")}>
+            <Textarea className="font-sans" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} />
+          </Field>
+          {settings && (
+            <dl className="grid grid-cols-3 gap-2 text-sm">
+              <dt className="text-muted-foreground">{t("config.analyses")}</dt><dd className="col-span-2">{settings.analysis?.modules?.map((m) => t(`module.${m}`)).join(", ")}</dd>
+              <dt className="text-muted-foreground">{t("config.keywords")}</dt><dd className="col-span-2">{settings.collection?.keywords?.join(", ") || "—"}</dd>
+              <dt className="text-muted-foreground">{t("config.scope")}</dt><dd className="col-span-2">{[settings.collection?.geography, settings.collection?.language, ...(settings.collection?.countries ?? []), ...(settings.collection?.languages ?? []), settings.analysis?.currency].filter(Boolean).join(" · ") || "—"}</dd>
+              {!!settings.competitors?.length && <><dt className="text-muted-foreground">{t("planKind.competitor")}</dt><dd className="col-span-2">{settings.competitors.map((c) => c.name).join(", ")}</dd></>}
+              {!!settings.news_queries?.length && <><dt className="text-muted-foreground">{t("planKind.news_query")}</dt><dd className="col-span-2">{settings.news_queries.map((n) => n.query).join(", ")}</dd></>}
+              {settings.schedule && <><dt className="text-muted-foreground">{t("planKind.schedule")}</dt><dd className="col-span-2">{t(`frequency.${settings.schedule.frequency}`)}<span className="block text-xs text-muted-foreground">{t("plan.scheduleLater")}</span></dd></>}
+            </dl>
           )}
-        </Card>
-        <Card title="Version history">
-          {versions?.map((c) => (
-            <details key={c.id}>
-              <summary>
-                v{c.version} · {fmtDate(c.created_at)}
-              </summary>
-              <pre>{JSON.stringify(c.settings, null, 2)}</pre>
-            </details>
-          ))}
-        </Card>
-      </div>
-      <Card title="Sources">
-        {sources.data?.length ? (
-          <Table head={['Name', 'Competitor', 'Type', 'URL', 'Status', '']}>
-            {sources.data.map((s) => (
-              <tr key={s.id}>
-                <td>{s.name}</td>
-                <td>{s.competitor || '—'}</td>
-                <td>{human(s.source_type)}</td>
-                <td>{s.url}</td>
-                <td>
-                  <Badge value={s.status} />
-                </td>
-                <td>
-                  <Button
-                    variant="danger"
-                    disabled={action.busy}
-                    onClick={() => {
-                      if (confirm('Remove ' + s.name + ' from this project?'))
-                        action.run(async () => {
-                          await api.del(path + '/sources/' + s.id)
-                          await refresh()
-                        })
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        ) : (
-          <Empty>No sources added yet.</Empty>
-        )}
-        <details>
-          <summary>Add a source</summary>
-          <div className="stack">
-            <SourceFields entry={entry} edit={edit} />
-            <Button
-              disabled={action.busy}
-              onClick={() =>
-                action.run(async () => {
-                  await api.post(path + '/sources', parseSource(entry))
-                  edit(blank)
-                  await refresh()
-                })
-              }
-            >
-              Add source
-            </Button>
-          </div>
-        </details>
-        <Button
-          variant="secondary"
-          disabled={action.busy}
-          onClick={() =>
-            action.run(async () => {
-              setValid(false)
-              const check = await api.post<S['ValidationOut']>(path + '/validate')
-              if (!check.valid) throw Error(check.errors.join(' ') || 'Check project settings.')
-              setValid(true)
-            })
-          }
-        >
-          Validate saved project
-        </Button>
-        {valid && <p role="status">Ready to launch.</p>}
+          <ErrorBox error={saveConfig.error} />
+          <Button onClick={() => saveConfig.mutate()} disabled={saveConfig.isPending || objective === latest?.settings.objective}>{t("config.save")}</Button>
+        </div>
       </Card>
+      <Card title={t("config.history")}>
+        <ul className="space-y-2 text-sm">
+          {configs.data?.map((c) => (
+            <li key={c.id} className="flex justify-between"><span className="font-medium">v{c.version}</span><span className="text-muted-foreground">{fmtDate(c.created_at)}</span></li>
+          ))}
+        </ul>
+      </Card>
+      <Card title={t("config.sources")} className="lg:col-span-3">
+        <ErrorBox error={removeSource.error} />
+        <Table head={[t("common.name"), t("common.competitor"), t("common.type"), t("wizard.url"), t("common.status"), ""]}>
+          {sources.data?.map((s) => (
+            <tr key={s.id}>
+              <td className="px-3 py-2 font-medium">{s.name}</td>
+              <td className="px-3 py-2">{s.competitor ?? "—"}</td>
+              <td className="px-3 py-2">{t(`sourceType.${s.source_type}`)}</td>
+              <td className="max-w-xs truncate px-3 py-2 text-muted-foreground" title={s.url}>{s.url}</td>
+              <td className="px-3 py-2">{needsRules(s) ? <Tag tone="warning">{t("config.needsRules")}</Tag> : <Badge value={s.status} />}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-end">{s.source_type.endsWith("_page") && <Button variant="ghost" aria-label={`${t("config.rules")}: ${s.name}`} onClick={() => { setBadJson(false); saveRules.reset(); setEditing({ source: s, text: s.extraction_schema ? JSON.stringify(s.extraction_schema, null, 2) : "" }); }}>{t("config.rules")}</Button>}<Button variant="ghost" onClick={() => removeSource.mutate(s.id)}>{t("common.remove")}</Button></td>
+            </tr>
+          ))}
+        </Table>
+        {sources.data?.some(needsRules) && <p className="mt-3 text-sm text-muted-foreground">{t("config.needsRulesHint")}</p>}
+        {editing && (
+          <div className="mt-4 space-y-3 rounded-lg bg-muted/50 p-4">
+            <Field label={`${t("wizard.schema")}: ${editing.source.name}`} hint={t("wizard.schemaHint")}>
+              <Textarea dir="ltr" rows={10} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+            </Field>
+            <ErrorBox error={badJson ? { message: t("wizard.badJson") } : saveRules.error} />
+            <div className="flex gap-2"><Button disabled={saveRules.isPending} onClick={submitRules}>{t("config.saveRules")}</Button>
+              <Button variant="ghost" onClick={() => setEditing(undefined)}>{t("common.cancel")}</Button></div>
+          </div>
+        )}
+      </Card>
+      <AgentLog projectId={projectId} className="lg:col-span-3" />
     </div>
-  )
+  );
 }

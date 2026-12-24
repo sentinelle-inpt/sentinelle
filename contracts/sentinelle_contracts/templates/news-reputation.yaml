@@ -1,0 +1,10 @@
+icon: newspaper
+industry: Communication
+name: {en: News and reputation, fr: Actualités et réputation, ar: الأخبار والسمعة}
+description:
+  en: Follow what the press writes about competitors from RSS feeds. Add your keywords and feeds.
+  fr: Suivre ce que la presse écrit sur les concurrents à partir de flux RSS. Ajoutez vos mots-clés et vos flux.
+  ar: متابعة ما تكتبه الصحافة عن المنافسين عبر خلاصات RSS.
+config:
+  collection: {news_must_match: true, date_range: {last_days: 30}}
+  analysis: {modules: [competitor_comparison, trend_detection], currency: EUR}

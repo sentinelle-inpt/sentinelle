@@ -1,0 +1,85 @@
+# Repository-wide developer tools. Each package has its own pyproject.toml.
+[tool.ruff]
+line-length = 130
+extend-exclude = ["backend/alembic/versions/0001_v1_schema.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "S"]
+ignore = ["E501", "B008", "UP007", "UP017", "UP042", "UP045", "UP046"]     # B008: FastAPI's Depends(); UP0xx: v1 style
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "B", "E402"]
+"backend/alembic/**" = ["S608"]                    # table names are constants of the migration
+
+[tool.pytest.ini_options]
+markers = ["browser: needs a headless browser (Playwright/Chromium)"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+follow_imports = "silent"
+ignore_missing_imports = true
+mypy_path = "backend:contracts:data-engine:llm:agents"
+explicit_package_bases = true
+# Strict for everything written in v2. Add each new module here; v1 modules join when they are rewritten.
+files = [
+  "contracts/sentinelle_contracts/url_safety.py",
+  "data-engine/data_engine/acquisition/egress.py",
+  "data-engine/data_engine/acquisition/safety.py",
+  "backend/app/core/config.py",
+  "backend/app/core/rls.py",
+  "backend/app/core/tenancy.py",
+  "backend/app/configs.py",
+  "backend/app/fx.py",
+  "backend/app/llm.py",
+  "backend/app/agents.py",
+  "backend/app/sources.py",
+  "backend/app/scheduling.py",
+  "backend/app/credentials.py",
+  "backend/app/search.py",
+  "backend/app/documents.py",
+  "backend/app/semantic.py",
+  "backend/app/dashboards.py",
+  "backend/app/delivery.py",
+  "backend/app/matching.py",
+  "backend/app/core/crossing.py",
+  "contracts/sentinelle_contracts/alerts.py",
+  "data-engine/data_engine/alerts.py",
+  "contracts/sentinelle_contracts/dashboards.py",
+  "data-engine/data_engine/analytics/history.py",
+  "data-engine/data_engine/analytics/market.py",
+  "data-engine/data_engine/analytics/over_time.py",
+  "data-engine/data_engine/analytics/summary.py",
+  "backend/app/core/vector.py",
+  "data-engine/data_engine/documents",
+  "data-engine/data_engine/acquisition/discovery.py",
+  "data-engine/data_engine/acquisition/extraction.py",
+  "llm/sentinelle_llm",
+  "agents/sentinelle_agents",
+  "backend/app/core/db.py",
+  "backend/app/migrate.py",
+]
+
+[tool.importlinter]
+root_packages = ["sentinelle_contracts", "data_engine", "sentinelle_llm", "sentinelle_agents", "app"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Contracts import nothing internal"
+type = "forbidden"
+source_modules = ["sentinelle_contracts"]
+forbidden_modules = ["data_engine", "sentinelle_llm", "sentinelle_agents", "app"]
+
+[[tool.importlinter.contracts]]
+name = "The data engine never touches the database or the backend"
+type = "forbidden"
+source_modules = ["data_engine"]
+forbidden_modules = ["app", "sqlalchemy"]
+
+[[tool.importlinter.contracts]]
+name = "Agents and the LLM layer never touch the database"
+type = "forbidden"
+source_modules = ["sentinelle_agents", "sentinelle_llm"]
+forbidden_modules = ["app", "sqlalchemy"]
+allow_indirect_imports = true

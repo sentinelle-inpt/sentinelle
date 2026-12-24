@@ -1,338 +1,157 @@
-import SourceFields from './SourceFields'
-import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import type { S, SourceIn } from '../../api/client'
-import { Button, Card, ErrorBox, Field, Icon, useAction } from '../../components/ui'
-import { options, blank, parseSource, split, persist, type Checkpoint } from './model'
+// Project creation by hand, in 5 steps (owner: M2):
+// 1 General information · 2 Objectives · 3 Research configuration · 4 Data sources · 5 Review and launch
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, type ConfigSettings, type Execution, type Project, type SourceIn } from "../../api/client";
+import { MODULES as ALL } from "../plan/items";
+import { Button, Card, ErrorBox, Field, Input, Select, Textarea } from "../../components/ui";
 
-const steps = [
-  'Project details',
-  'Objective & analyses',
-  'Collection scope',
-  'Add sources',
-  'Review & launch',
-]
-const modules = Object.keys(options) as S['AnalysisType'][]
+const STEPS = [0, 1, 2, 3, 4];
+const MODULES = ALL.map((id) => ({ id, required: id === "competitor_comparison" }));
+
+const EXAMPLE_SCHEMA = JSON.stringify({ baseSelector: "div.product", fields: [
+  { name: "product_name", selector: "h2.title", type: "text" },
+  { name: "price_raw", selector: "p.price", type: "text" },
+  { name: "availability", selector: "p.stock", type: "text" }] }, null, 2);
+
+const split = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 export default function WizardPage() {
-  const [step, go] = useState(0)
-  const [form, set] = useState({
-    name: '',
-    objective: '',
-    description: '',
-    maximum: '200',
-    industry: '',
-    topics: '',
-    keywords: '',
-    geography: 'Morocco',
-    language: 'fr',
-    currency: 'MAD',
-    days: '',
-  })
-  const [selected, choose] = useState<S['AnalysisType'][]>(['competitor_comparison'])
-  const [sources, update] = useState<SourceIn[]>([])
-  const [entry, edit] = useState(blank)
-  const progress = useRef<Checkpoint>({ added: 0 })
-  const action = useAction()
-  const nav = useNavigate()
-  const cache = useQueryClient()
-  const field = (key: keyof typeof form) => ({
-    value: form[key],
-    onChange: (e: { target: { value: string } }) => set({ ...form, [key]: e.target.value }),
-  })
-  function add() {
-    const source = parseSource(entry)
-    if (sources.some((s) => s.url === source.url))
-      throw Error('This URL is already on your source list.')
-    update([...sources, source])
-    edit(blank)
-  }
-  function advance() {
-    action.setError(null)
-    if (step === 0 && form.name.trim().length < 2)
-      return action.setError(Error('Use at least two characters for the project name.'))
-    if (step === 2 && (!Number.isSafeInteger(Number(form.maximum)) || Number(form.maximum) < 1))
-      return action.setError(Error('Enter a positive whole number of items per source.'))
-    if (step === 1 && !/^[a-z]{3}$/i.test(form.currency))
-      return action.setError(Error('Use a three-letter currency code, such as MAD.'))
-    if (step === 3 && (entry.name || entry.url || entry.competitor)) {
-      try {
-        add()
-      } catch (e) {
-        action.setError(e)
-        return
-      }
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const [step, setStep] = useState(0);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState({ name: "", description: "", industry: "" });
+  const [objective, setObjective] = useState("");
+  const [modules, setModules] = useState<string[]>(["competitor_comparison"]);
+  const [research, setResearch] = useState({ topics: "", keywords: "", geography: "", language: "fr", currency: "MAD" });
+  const [sources, setSources] = useState<SourceIn[]>([]);
+  const [draft, setDraft] = useState({ name: "", url: "", source_type: "static_page", competitor: "", schema: EXAMPLE_SCHEMA, wait_for: "" });
+
+  const config = (): ConfigSettings => ({
+    objective,
+    collection: { topics: split(research.topics), keywords: split(research.keywords), geography: research.geography || null,
+                  language: research.language || null, time_range_days: null, news_must_match: false, timezone: "UTC", max_items_per_source: 200 },
+    analysis: { modules: modules as NonNullable<ConfigSettings["analysis"]>["modules"], currency: research.currency, near_cheapest_pct: 2, max_rate_age_days: 10 },
+  });
+
+  function addSource() {
+    setError(null);
+    let schema: Record<string, unknown> | null = null;
+    if (draft.source_type !== "rss_feed" && draft.schema.trim()) {
+      try { schema = JSON.parse(draft.schema); } catch { setError({ message: t("wizard.badJson") }); return; }
     }
-    go(step + 1)
-    window.scrollTo(0, 0)
+    if (!draft.name || !draft.url) { setError({ message: t("wizard.needNameUrl") }); return; }
+    setSources([...sources, { name: draft.name, url: draft.url, source_type: draft.source_type as SourceIn["source_type"],
+      competitor: draft.competitor || null, extraction_schema: schema, wait_for: draft.wait_for || null }]);
+    setDraft({ ...draft, name: "", url: "", competitor: "" });
   }
-  function save(launch: boolean) {
-    action.run(async () => {
-      const { name, objective, industry, topics, keywords, geography, language, currency, days } =
-        form
-      const input: S['ProjectIn'] = {
-        name: name.trim(),
-        description: form.description.trim(),
-        industry: industry.trim(),
-        status: 'draft',
-        config: {
-          objective: objective.trim(),
-          analysis: { modules: selected, currency: currency.toUpperCase() },
-          collection: {
-            topics: split(topics),
-            keywords: split(keywords),
-            geography: geography.trim() || null,
-            language: language || null,
-            time_range_days: days ? Number(days) : null,
-            max_items_per_source: Number(form.maximum),
-          },
-        },
-      }
-      try {
-        const { project, execution } = await persist(progress.current, input, sources, launch)
-        nav(execution ? '/projects/' + project.id + '/executions?run=' + execution.id : '/projects')
-      } finally {
-        void cache.invalidateQueries({ queryKey: ['projects'] })
-      }
-    })
+
+  async function save(launch: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      const project = await api.post<Project>("/api/projects", { ...info, status: "draft", config: config() });
+      for (const s of sources) await api.post(`/api/projects/${project.id}/sources`, s);
+      if (launch) await api.post<Execution>(`/api/projects/${project.id}/executions`);
+      await qc.invalidateQueries({ queryKey: ["projects"] });
+      nav(`/projects/${project.id}${launch ? "/executions" : ""}`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
   }
-  const locked = !!progress.current.project
-  const ready = !!form.objective.trim() && sources.length > 0
+
+  const canNext = step !== 0 || info.name.trim().length >= 2;
+
   return (
-    <div className="wizard stack page">
-      <Link className="back" to="/projects">
-        <Icon name="back" />
-        Projects
-      </Link>
-      <h1>New project</h1>
-      <ol className="steps">
-        {steps.map((s, i) => (
-          <li
-            key={s}
-            className={i < step ? 'done' : i === step ? 'current' : ''}
-            aria-current={i === step ? 'step' : undefined}
-          >
-            <b>{i < step ? <Icon name="check" size={16} /> : i + 1}</b>
-            <span>{s}</span>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <h1 className="text-2xl font-semibold">{t("projects.new")}</h1>
+      <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+        {STEPS.map((s, i) => (
+          <li key={s} aria-current={i === step ? "step" : undefined} className={`rounded-lg border px-2 py-2 ${i === step ? "border-primary bg-accent font-medium text-accent-foreground" : i < step ? "border-success/30 bg-success-soft text-success" : "border-border bg-card text-muted-foreground"}`}>
+            {i + 1}. {t(`wizard.step${s}`)}
           </li>
         ))}
       </ol>
-      <Card title={steps[step]} actions={<small>Step {step + 1} of 5</small>}>
-        <div className="stack">
-          {step === 0 && (
-            <>
-              <Field label="Project name">
-                <input {...field('name')} maxLength={160} placeholder="Laptops Morocco" />
-              </Field>
-              <Field label="Description">
-                <textarea rows={3} {...field('description')} />
-              </Field>
-              <Field label="Industry (optional)">
-                <input {...field('industry')} placeholder="Consumer electronics" />
-              </Field>
-            </>
-          )}
-          {step === 1 && (
-            <>
-              <Field
-                label="Business objective"
-                hint="You can complete this later if you save a draft."
-              >
-                <textarea
-                  rows={3}
-                  {...field('objective')}
-                  placeholder="Compare laptop prices and availability across Moroccan retailers."
-                />
-              </Field>
-              <Field label="Currency">
-                <input {...field('currency')} maxLength={3} />
-              </Field>
-              <h3>Analyses</h3>
-              <div className="pair">
-                {modules.map((m) => (
-                  <label key={m} className="choice">
-                    <input
-                      type="checkbox"
-                      disabled={selected.length === 1 && selected.includes(m)}
-                      checked={selected.includes(m)}
-                      onChange={(e) =>
-                        choose(
-                          e.target.checked ? [...selected, m] : selected.filter((v) => v !== m),
-                        )
-                      }
-                    />
-                    <span>
-                      {options[m]}
-                      <small>
-                        {
-                          {
-                            competitor_comparison: 'Compare prices and availability',
-                            price_monitoring: 'Changes since the previous run',
-                            swot: 'Strengths, weaknesses, opportunities and threats',
-                            trend_detection: 'Add an RSS feed for news coverage',
-                          }[m]
-                        }
-                      </small>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <Field label="Research topics" hint="Separate topics with commas.">
-                <input
-                  {...field('topics')}
-                  placeholder="Pricing strategy, product range, availability"
-                />
-              </Field>
-              <Field label="Keywords" hint="Separate search terms with commas.">
-                <input {...field('keywords')} placeholder="Laptop, SSD, 16 GB" />
-              </Field>
-              <div className="pair">
-                <Field label="Region">
-                  <input {...field('geography')} placeholder="All regions" />
-                </Field>
-                <Field label="Language">
-                  <select {...field('language')}>
-                    <option value="">Any language</option>
-                    <option value="fr">French</option>
-                    <option value="ar">Arabic</option>
-                    <option value="en">English</option>
-                  </select>
-                </Field>
-                <Field label="Time range">
-                  <select {...field('days')}>
-                    <option value="">Any time</option>
-                    {[7, 30, 90, 180, 365].map((n) => (
-                      <option key={n} value={n}>
-                        Last {n} days
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Maximum items per source">
-                  <input type="number" min="1" {...field('maximum')} />
-                </Field>
-              </div>
-            </>
-          )}
-          {step === 3 && (
-            <>
-              {sources.map((s, i) => (
-                <div className="row between source" key={s.url}>
-                  <div>
-                    <b>{s.name}</b>
-                    <small>{s.url}</small>
-                  </div>
-                  <Button variant="ghost" onClick={() => update(sources.filter((_, j) => j !== i))}>
-                    Remove
-                  </Button>
-                </div>
+
+      <Card title={t(`wizard.step${step}`)}>
+        <div className="space-y-4">
+          {step === 0 && <>
+            <Field label={t("wizard.projectName")}><Input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} placeholder={t("wizard.namePlaceholder")} /></Field>
+            <Field label={t("wizard.description")}><Textarea className="font-sans" rows={3} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} /></Field>
+            <Field label={t("wizard.industry")}><Input value={info.industry} onChange={(e) => setInfo({ ...info, industry: e.target.value })} /></Field>
+          </>}
+          {step === 1 && <>
+            <Field label={t("wizard.objective")} hint={t("wizard.objectiveHint")}>
+              <Textarea className="font-sans" rows={3} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder={t("wizard.objectivePlaceholder")} />
+            </Field>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">{t("wizard.modules")}</p>
+              {MODULES.map((m) => (
+                <label key={m.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" disabled={m.required} checked={modules.includes(m.id)}
+                    onChange={(e) => setModules(e.target.checked ? [...modules, m.id] : modules.filter((x) => x !== m.id))} />
+                  <span>{t(`module.${m.id}`)}<span className="block text-xs text-muted-foreground">{t(`moduleHint.${m.id}`)}</span></span>{m.required && <span className="text-xs text-muted-foreground">{t("wizard.always")}</span>}
+                </label>
               ))}
-              <SourceFields entry={entry} edit={edit} />
-              <div className="row">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    try {
-                      add()
-                      action.setError(null)
-                    } catch (e) {
-                      action.setError(e)
-                    }
-                  }}
-                >
-                  <Icon name="plus" />
-                  Add source
-                </Button>
-                <small>Next also adds the source you entered.</small>
-              </div>
-            </>
-          )}
-          {step === 4 && (
-            <>
-              <dl>
-                {Object.entries({
-                  Project: form.name,
-                  Description: form.description,
-                  Industry: form.industry,
-                  'Items per source': form.maximum,
-                  Objective: form.objective,
-                  Analyses: selected.map((m) => options[m]).join(', '),
-                  Topics: form.topics,
-                  Keywords: form.keywords,
-                  Scope: [
-                    form.geography,
-                    form.language,
-                    form.currency,
-                    form.days && form.days + ' days',
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                  Sources: sources.map((s) => s.name + ' (' + s.url + ')').join(', '),
-                }).map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v || '—'}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="notice">
-                {ready
-                  ? 'Saving a draft collects nothing. Launch validates your configuration before starting collection.'
-                  : 'Add an objective and at least one source to launch. You can save a draft now.'}
-              </p>
-              {locked && action.error != null && (
-                <p>
-                  The project was created. Retry the remaining steps or{' '}
-                  <Link
-                    className="textLink"
-                    to={'/projects/' + progress.current.project?.id + '/configuration'}
-                  >
-                    open its configuration
-                  </Link>
-                  .
-                </p>
-              )}
-            </>
-          )}
-          <ErrorBox error={action.error} />
-        </div>
-        <div className="row bottom">
-          {step > 0 && (
-            <Button
-              variant="ghost"
-              disabled={action.busy || locked}
-              onClick={() => {
-                go(step - 1)
-                action.setError(null)
-              }}
-            >
-              <Icon name="back" />
-              Back
-            </Button>
-          )}
-          <div className="spacer" />
-          {step < 4 ? (
-            <Button onClick={advance}>
-              Next
-              <Icon name="arrow" />
-            </Button>
-          ) : (
-            <>
-              <Button disabled={action.busy} variant="secondary" onClick={() => save(false)}>
-                Save as draft
-              </Button>
-              <Button disabled={action.busy || !ready} onClick={() => save(true)}>
-                Save and launch
-              </Button>
-            </>
-          )}
+            </div>
+          </>}
+          {step === 2 && <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("wizard.topics")} hint={t("wizard.comma")}><Input value={research.topics} onChange={(e) => setResearch({ ...research, topics: e.target.value })} /></Field>
+            <Field label={t("config.keywords")} hint={t("wizard.comma")}><Input value={research.keywords} onChange={(e) => setResearch({ ...research, keywords: e.target.value })} /></Field>
+            <Field label={t("wizard.geography")}><Input value={research.geography} onChange={(e) => setResearch({ ...research, geography: e.target.value })} placeholder={t("wizard.geographyPlaceholder")} /></Field>
+            <Field label={t("nav.language")}><Select value={research.language} onChange={(e) => setResearch({ ...research, language: e.target.value })}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></Select></Field>
+            <Field label={t("wizard.currency")}><Input value={research.currency} onChange={(e) => setResearch({ ...research, currency: e.target.value })} /></Field>
+          </div>}
+          {step === 3 && <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("common.name")}><Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+              <Field label={t("common.competitor")}><Input value={draft.competitor} onChange={(e) => setDraft({ ...draft, competitor: e.target.value })} /></Field>
+              <Field label={t("wizard.url")} hint={t("wizard.urlHint")}><Input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="https://…" /></Field>
+              <Field label={t("common.type")}><Select value={draft.source_type} onChange={(e) => setDraft({ ...draft, source_type: e.target.value })}>
+                <option value="static_page">{t("sourceType.static_page")}</option><option value="dynamic_page">{t("sourceType.dynamic_page")}</option>
+                <option value="api">{t("sourceType.api")}</option><option value="rss_feed">{t("sourceType.rss_feed")}</option></Select></Field>
+            </div>
+            {draft.source_type === "dynamic_page" && <Field label={t("wizard.waitFor")} hint={t("wizard.waitHint")}><Input value={draft.wait_for} onChange={(e) => setDraft({ ...draft, wait_for: e.target.value })} /></Field>}
+            {draft.source_type !== "rss_feed" && <Field label={t("wizard.schema")} hint={t("wizard.schemaHint")}>
+              <Textarea dir="ltr" rows={7} value={draft.schema} onChange={(e) => setDraft({ ...draft, schema: e.target.value })} /></Field>}
+            <Button variant="secondary" onClick={addSource}>{t("wizard.addSource")}</Button>
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {sources.length === 0 && <li className="p-3 text-sm text-muted-foreground">{t("wizard.noSource")}</li>}
+              {sources.map((s, i) => (
+                <li key={i} className="flex items-center justify-between p-3 text-sm">
+                  <span><b>{s.name}</b> <span className="text-muted-foreground">{t(`sourceType.${s.source_type}`)} · <bdi>{s.url}</bdi></span></span>
+                  <Button variant="ghost" onClick={() => setSources(sources.filter((_, j) => j !== i))}>{t("common.remove")}</Button>
+                </li>
+              ))}
+            </ul>
+          </>}
+          {step === 4 && <dl className="grid grid-cols-3 gap-x-4 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">{t("common.name")}</dt><dd className="col-span-2">{info.name}</dd>
+            <dt className="text-muted-foreground">{t("config.objective")}</dt><dd className="col-span-2">{objective || <span className="text-warning">{t("wizard.missing")}</span>}</dd>
+            <dt className="text-muted-foreground">{t("config.analyses")}</dt><dd className="col-span-2">{modules.map((m) => t(`module.${m}`)).join(", ")}</dd>
+            <dt className="text-muted-foreground">{t("config.scope")}</dt><dd className="col-span-2">{[research.geography, research.language, research.currency].filter(Boolean).join(" · ")}</dd>
+            <dt className="text-muted-foreground">{t("config.sources")}</dt><dd className="col-span-2">{t("wizard.sourceCount", { count: sources.length })}</dd>
+          </dl>}
+          <ErrorBox error={error} />
         </div>
       </Card>
+
+      <div className="flex justify-between">
+        <Button variant="secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>{t("common.back")}</Button>
+        <div className="flex gap-2">
+          {step === 4 ? <>
+            <Button variant="secondary" disabled={busy} onClick={() => save(false)}>{t("wizard.draft")}</Button>
+            <Button disabled={busy} onClick={() => save(true)}>{t("wizard.launch")}</Button>
+          </> : <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t("common.next")}</Button>}
+        </div>
+      </div>
     </div>
-  )
+  );
 }

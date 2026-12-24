@@ -8,87 +8,96 @@ Login: demo@sentinelle.ma / Demo2026!
 from __future__ import annotations
 
 import argparse
+import time
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from sentinelle_contracts import AnalysisSettings, AnalysisType, CollectionSettings
-from sentinelle_contracts import ProjectConfig as ConfigSettings
+from sentinelle_contracts import FxRate, load_template
 
-from .api.projects import save_config
+from .api.auth import create_account
+from .configs import freeze_config, save_config
 from .core.config import settings
-from .core.db import SessionLocal, init_db
+from .core.db import SessionLocal, check_database
 from .core.security import hash_password
-from .models import DataSource, Project, User, Workspace, WorkspaceMember
+from .core.tenancy import set_tenant
+from .fx import store_rates
+from .models import DataSource, Execution, Membership, Project, User, WorkspaceMember
 
 EMAIL, PASSWORD = "demo@sentinelle.ma", "Demo2026!"
 
-PRODUCT_GRID = {"name": "NovaTel products", "baseSelector": "div.product", "fields": [
-    {"name": "product_name", "selector": "h2.title", "type": "text"},
-    {"name": "price_raw", "selector": "p.price", "type": "text"},
-    {"name": "storage", "selector": "p.storage", "type": "text"},
-    {"name": "availability", "selector": "p.stock", "type": "text"},
-    {"name": "product_url", "selector": "a.link", "type": "attribute", "attribute": "href"}]}
-JS_OFFERS = {"name": "AtlasMobile offers", "baseSelector": "div.offer",
-             "baseFields": [{"name": "sku", "type": "attribute", "attribute": "data-sku"}], "fields": [
-    {"name": "product_name", "selector": "span.name", "type": "text"},
-    {"name": "price_raw", "selector": "b.amount", "type": "text"},
-    {"name": "storage", "selector": "span.cap", "type": "text"},
-    {"name": "availability", "selector": "em.availability", "type": "text"}]}
-TABLE_ROWS = {"name": "SoukPhone table", "baseSelector": "tr.row", "fields": [
-    {"name": "product_name", "selector": "td.m", "type": "text"},
-    {"name": "price_raw", "selector": "td.p", "type": "text"},
-    {"name": "storage", "selector": "td.mem", "type": "text"},
-    {"name": "availability", "selector": "td.s", "type": "text"}]}
+PHONES, SAAS = "retail-smartphones-demo", "saas-pricing-demo"
+NAMES = {PHONES: "Smartphones Morocco – competitor watch (demo)", SAAS: "Project-management software pricing (demo)"}
 
 
-def demo_sources(site: str) -> list[dict]:
-    return [
-        dict(name="NovaTel Store", competitor="NovaTel", url=f"{site}/novatel.html",
-             source_type="static_page", extraction_schema=PRODUCT_GRID),
-        dict(name="AtlasMobile (JavaScript site)", competitor="AtlasMobile", url=f"{site}/atlasmobile.html",
-             source_type="dynamic_page", wait_for="css:div.offer", extraction_schema=JS_OFFERS),
-        dict(name="SoukPhone", competitor="SoukPhone", url=f"{site}/soukphone.html",
-             source_type="static_page", extraction_schema=TABLE_ROWS),
-        dict(name="TechMaroc news (RSS)", competitor=None, url=f"{site}/news.xml", source_type="rss_feed"),
-        dict(name="NovaTel internal page (robots.txt test)", competitor="NovaTel",
-             url=f"{site}/private/internal-prices.html", source_type="static_page", extraction_schema=PRODUCT_GRID),
-    ]
+def demo_sources(site: str, template: str = PHONES) -> list[dict]:
+    return [{**s.model_dump(mode="json"), "url": s.url.replace("{demo_site}", site.rstrip("/"))}
+            for s in load_template(template).sources]
 
 
-def seed(site: str) -> None:
-    init_db()
+def demo_rates() -> list[FxRate]:
+    """Invented figures, labelled as such, so that the demo works without the internet."""
+    today = datetime.now(timezone.utc).date()
+    return [FxRate(day=today, base="EUR", quote=q, rate=r, source="demo rate, not official")
+            for q, r in (("MAD", 10.8), ("USD", 1.17))]
+
+
+def add_demo_project(db: Session, workspace_id: UUID, key: str, site: str) -> Project:
+    project = db.scalar(select(Project).where(Project.workspace_id == workspace_id, Project.name == NAMES[key]))
+    if project is None:
+        t = load_template(key)
+        project = Project(workspace_id=workspace_id, name=NAMES[key], industry=t.industry, description=t.description["en"])
+        db.add(project)
+        db.flush()
+        save_config(db, project, t.config)
+        db.add_all(DataSource(project_id=project.id, **s) for s in demo_sources(site, key))
+        db.flush()
+    return project
+
+
+def _run(db: Session, project: Project) -> None:
+    from .pipeline import start_execution
+    cfg = freeze_config(db, project)
+    ex = Execution(project_id=project.id, config_id=cfg.id, config_version=cfg.version, status="pending")
+    project.status = "active"
+    db.add(ex)
+    db.commit()
+    start_execution(ex.id, ex.organisation_id)
+    for _ in range(120):
+        db.refresh(ex)
+        if ex.finished_at:
+            break
+        time.sleep(1)
+    print(f"{project.name}: {ex.status}".encode("ascii", "replace").decode())
+    if ex.status not in ("completed", "partially_completed"):
+        raise SystemExit(1)
+
+
+def seed(site: str, run: bool = False) -> None:
+    check_database()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == EMAIL))
         if user is None:
-            user = User(email=EMAIL, full_name="Demo Analyst", password_hash=hash_password(PASSWORD))
-            ws = Workspace(name="Demo workspace")
-            db.add_all([user, ws])
-            db.flush()
-            db.add(WorkspaceMember(user_id=user.id, workspace_id=ws.id, role="owner"))
-            db.flush()
+            user = User(id=uuid4(), email=EMAIL, full_name="Demo Analyst", password_hash=hash_password(PASSWORD))
+            create_account(db, user, org_name="Demo organisation")
+        else:
+            set_tenant(db, None, user.id)
+            set_tenant(db, db.scalar(select(Membership.organisation_id).where(Membership.user_id == user.id)), user.id)
         ws_id = db.scalar(select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id))
-        name = "Smartphones Morocco – competitor watch (demo)"
-        project = db.scalar(select(Project).where(Project.workspace_id == ws_id, Project.name == name))
-        if project is None:
-            project = Project(workspace_id=ws_id, name=name, industry="Consumer electronics",
-                              description="Compare smartphone prices and availability across three online "
-                                          "retailers (fictional demo shops served locally).")
-            db.add(project)
-            db.flush()
-            save_config(db, project, ConfigSettings(
-                objective="Compare smartphone prices and availability across Moroccan online retailers",
-                collection=CollectionSettings(topics=["smartphones"], keywords=["Galaxy S26", "iPhone 17"],
-                                              geography="Morocco", language="fr"),
-                analysis=AnalysisSettings(modules=[AnalysisType.COMPETITOR_COMPARISON, AnalysisType.PRICE_MONITORING,
-                                                   AnalysisType.SWOT, AnalysisType.TREND_DETECTION],
-                                          currency="MAD")))
-            for s in demo_sources(site.rstrip("/")):
-                db.add(DataSource(project_id=project.id, **s))
+        projects = [add_demo_project(db, ws_id, key, site) for key in (SAAS, PHONES)]
+        store_rates(db, demo_rates())
         db.commit()
+        if run:
+            for project in projects:
+                _run(db, project)
     print(f"Demo ready. Log in with {EMAIL} / {PASSWORD}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", default=settings.demo_site_url, help="base URL of the demo shops")
-    seed(ap.parse_args().site)
+    ap.add_argument("--run", action="store_true", help="also launch a first execution and wait for it")
+    args = ap.parse_args()
+    seed(args.site, args.run)

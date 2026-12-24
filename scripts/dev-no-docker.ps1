@@ -7,7 +7,7 @@
   .\scripts\dev-no-docker.ps1            # first run installs everything (5-10 min)
   .\scripts\dev-no-docker.ps1 -SkipInstall
 
-  Then open http://localhost:5173  and log in with demo@sentinelle.ma / Demo2026!
+  Then open http://localhost:5183  and log in with demo@sentinelle.ma / Demo2026!
 #>
 param([switch] $SkipInstall)
 $ErrorActionPreference = "Stop"
@@ -17,7 +17,7 @@ Set-Location $repo
 if (-not $SkipInstall) {
     if (-not (Test-Path ".venv")) { py -3.12 -m venv .venv }
     .\.venv\Scripts\python.exe -m pip install --upgrade pip
-    .\.venv\Scripts\python.exe -m pip install -e contracts -e "data-engine[test]" -e "backend[test]"
+    .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
     .\.venv\Scripts\python.exe -m playwright install chromium
     Push-Location frontend; npm install; Pop-Location
 }
@@ -32,13 +32,13 @@ $env:PYTHONUTF8 = "1"
 $env:CRAWL4AI_NO_CLOUD_NOTICE = "1"
 $py = "$repo\.venv\Scripts\python.exe"
 
-# 1. the fictional competitor shops on http://127.0.0.1:8765
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo\infrastructure\demo-sites'; & '$py' -m http.server 8765 --bind 127.0.0.1"
+# 1. the fictional competitor shops on http://127.0.0.1:8775
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo\infrastructure\demo-sites'; & '$py' -m http.server 8775 --bind 127.0.0.1"
 # 2. demo account + project
-Push-Location backend; & $py -m app.seed --site http://127.0.0.1:8765; Pop-Location
-# 3. API on http://localhost:8000  (env vars are inherited by the new window)
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo\backend'; & '$py' -m uvicorn app.main:app --port 8000"
-# 4. frontend on http://localhost:5173
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo\frontend'; npm run dev"
+Push-Location backend; & $py -m app.seed --site http://127.0.0.1:8775; Pop-Location
+# 3. API on http://localhost:8010  (env vars are inherited by the new window)
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo\backend'; & '$py' -m uvicorn app.main:app --port 8010"
+# 4. frontend on http://localhost:5183
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo\frontend'; `$env:VITE_API_PROXY='http://localhost:8010'; npm run dev -- --port 5183"
 
-Write-Host "Starting... open http://localhost:5173 in ~15 seconds (demo@sentinelle.ma / Demo2026!)" -ForegroundColor Green
+Write-Host "Starting... open http://localhost:5183 in ~15 seconds (demo@sentinelle.ma / Demo2026!)" -ForegroundColor Green

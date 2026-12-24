@@ -1,0 +1,20 @@
+icon: landmark
+industry: Banking
+name: {en: Banking offers, fr: Offres bancaires, ar: العروض البنكية}
+description:
+  en: Compare fees, interest rates and conditions of accounts, cards and loans.
+  fr: Comparer les frais, les taux et les conditions des comptes, cartes et crédits.
+  ar: مقارنة الرسوم ونسب الفائدة وشروط الحسابات والبطاقات والقروض.
+config:
+  entity_types:
+    - key: offer
+      label: Offer
+      attributes:
+        - {key: name, label: Offer, fields: [offer_name, title], required: true}
+        - {key: fee, label: Fee, type: money, fields: [price_raw, price], metric: true}
+        - {key: interest_rate, label: Interest rate, type: number, fields: [rate], metric: true}
+        - {key: duration, label: Duration, type: quantity, units: {months: months, month: months, mois: months, years: years, year: years, ans: years, an: years}, metric: true}
+        - {key: billing_period, label: Fee period, type: enum, vocabulary: billing_period}
+        - {key: conditions, label: Conditions, type: text}
+      variant_on: [billing_period]
+  analysis: {modules: [competitor_comparison, price_monitoring], currency: EUR}

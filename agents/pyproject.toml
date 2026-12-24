@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelle-agents"
+version = "2.0.0a0"
+description = "Sentinelle's agents: declared tools, permissions, budgets, step log. No database access."
+requires-python = ">=3.11"
+dependencies = ["sentinelle-contracts", "sentinelle-data-engine", "sentinelle-llm", "langgraph>=1.0"]
+
+[tool.setuptools]
+packages = ["sentinelle_agents"]

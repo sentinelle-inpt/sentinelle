@@ -10,6 +10,7 @@ from playwright.async_api import async_playwright
 
 from ..safety import USER_AGENT
 from .base import BaseConnector, FetchResult
+from .crawl4ai_connector import PROXY_ARGS
 
 
 async def _extract(page, schema: dict) -> list[dict]:
@@ -37,16 +38,18 @@ class PlaywrightConnector(BaseConnector):
         try:
             async with async_playwright() as p:
                 channel = os.getenv("BROWSER_CHANNEL") or None
-                browser = await p.chromium.launch(headless=True, channel=channel)
+                browser = await p.chromium.launch(
+                    headless=True, channel=channel, args=PROXY_ARGS if self.proxy else [],
+                    proxy={"server": self.proxy, "bypass": "<-loopback>"} if self.proxy else None)
                 page = await browser.new_page(user_agent=USER_AGENT)
                 resp = await page.goto(url, wait_until="networkidle", timeout=30_000)
                 if wait_for and wait_for.startswith("css:"):
                     await page.wait_for_selector(wait_for[4:], timeout=15_000)
                 items = await _extract(page, extraction_schema) if extraction_schema else []
                 shot = await page.screenshot(full_page=True) if screenshot else None
-                html = await page.content()
+                html, page_url = await page.content(), page.url
                 await browser.close()
                 return FetchResult(url=url, ok=True, status_code=resp.status if resp else None,
-                                   html=html, items=items, screenshot_png=shot)
+                                   html=html, items=items, screenshot_png=shot, final_url=page_url)
         except Exception as e:
             return FetchResult(url=url, ok=False, error=f"{type(e).__name__}: {e}")

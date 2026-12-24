@@ -1,0 +1,68 @@
+icon: smartphone
+demo: true
+industry: Consumer electronics
+name: {en: "Retail prices: smartphones (demo)", fr: "Prix de détail : smartphones (démo)", ar: "أسعار التجزئة: الهواتف الذكية (تجريبي)"}
+description:
+  en: Compare smartphone prices and availability across three fictional online shops.
+  fr: Comparer les prix et la disponibilité de smartphones dans trois boutiques fictives.
+  ar: مقارنة أسعار الهواتف وتوفرها في ثلاثة متاجر افتراضية.
+config:
+  objective: Compare smartphone prices and availability across Moroccan online retailers
+  entity_types: &phones
+    - key: smartphone
+      label: Smartphone
+      attributes:
+        - {key: name, label: Name, fields: [product_name, title], required: true}
+        - {key: price, label: Price, type: money, fields: [price_raw], metric: true}
+        - {key: storage, label: Storage, type: quantity, units: {Go: GB, GB: GB, To: TB, TB: TB}}
+        - {key: availability, label: Availability, type: enum, vocabulary: availability, fields: [stock]}
+      variant_on: [storage]
+      ignore_words: [samsung, apple, xiaomi, google, oneplus, huawei, oppo, honor, realme, vivo, motorola, nokia, sony]
+  collection: {topics: [smartphones], keywords: [Galaxy S26, iPhone 17], geography: Morocco, language: fr, countries: [MA], timezone: Africa/Casablanca}
+  analysis: {modules: [competitor_comparison, price_monitoring, swot, trend_detection], currency: MAD}
+sources:
+  - name: NovaTel Store
+    competitor: NovaTel
+    country: MA
+    url: "{demo_site}/novatel.html"
+    extraction_schema: &grid
+      name: NovaTel products
+      baseSelector: div.product
+      fields:
+        - {name: product_name, selector: h2.title, type: text}
+        - {name: price_raw, selector: p.price, type: text}
+        - {name: storage, selector: p.storage, type: text}
+        - {name: availability, selector: p.stock, type: text}
+        - {name: product_url, selector: a.link, type: attribute, attribute: href}
+  - name: AtlasMobile (JavaScript site)
+    competitor: AtlasMobile
+    country: MA
+    url: "{demo_site}/atlasmobile.html"
+    source_type: dynamic_page
+    wait_for: css:div.offer
+    extraction_schema:
+      name: AtlasMobile offers
+      baseSelector: div.offer
+      baseFields: [{name: sku, type: attribute, attribute: data-sku}]
+      fields:
+        - {name: product_name, selector: span.name, type: text}
+        - {name: price_raw, selector: b.amount, type: text}
+        - {name: storage, selector: span.cap, type: text}
+        - {name: availability, selector: em.availability, type: text}
+  - name: SoukPhone
+    competitor: SoukPhone
+    country: MA
+    url: "{demo_site}/soukphone.html"
+    extraction_schema:
+      name: SoukPhone table
+      baseSelector: tr.row
+      fields:
+        - {name: product_name, selector: td.m, type: text}
+        - {name: price_raw, selector: td.p, type: text}
+        - {name: storage, selector: td.mem, type: text}
+        - {name: availability, selector: td.s, type: text}
+  - {name: TechMaroc news (RSS), url: "{demo_site}/news.xml", source_type: rss_feed}
+  - name: NovaTel internal page (robots.txt test)
+    competitor: NovaTel
+    url: "{demo_site}/private/internal-prices.html"
+    extraction_schema: *grid

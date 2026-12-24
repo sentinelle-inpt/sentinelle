@@ -15,11 +15,15 @@ class FetchResult:
     items: list[dict[str, Any]] = field(default_factory=list)   # structured rows
     screenshot_png: Optional[bytes] = None
     error: Optional[str] = None
-    pages: list["FetchResult"] = field(default_factory=list)    # multi-page crawl: one result per page
+    final_url: Optional[str] = None                             # after redirects
+    pages: list[FetchResult] = field(default_factory=list)      # multi-page crawl: one result per page
 
 
 class BaseConnector(ABC):
     name: str = "base"
+
+    def __init__(self, proxy: str | None = None) -> None:
+        self.proxy = proxy                  # the egress guard; None only in unit tests
 
     @abstractmethod
     async def fetch(self, url: str, *, extraction_schema: dict | None = None,

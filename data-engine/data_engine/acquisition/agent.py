@@ -23,20 +23,22 @@ from sentinelle_contracts import (AcquisitionOutput, ExtractedRecord, RecordType
 from ..common.storage import Storage
 from . import llm
 from .connectors.api_connector import ApiConnector
+from .connectors.base import BaseConnector
 from .connectors.crawl4ai_connector import Crawl4AIConnector
 from .connectors.firecrawl_connector import FirecrawlConnector, firecrawl_enabled, split_schema
+from .connectors.file_connector import FileConnector
 from .connectors.playwright_connector import PlaywrightConnector
 from .connectors.rss_connector import RssConnector
+from .egress import EgressGuard
 from .safety import DomainRateLimiter, RobotsCache
 
 MAX_ATTEMPTS = 2
 CONCURRENCY = 3
 CONNECTOR_FOR = {SourceType.STATIC_PAGE: "crawl4ai", SourceType.DYNAMIC_PAGE: "crawl4ai",
-                 SourceType.API: "api", SourceType.RSS_FEED: "rss"}
-PAGE_CONNECTORS = ("firecrawl", "crawl4ai", "playwright")
-FALLBACK = {"firecrawl": "crawl4ai", "crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss"}
+                 SourceType.API: "api", SourceType.RSS_FEED: "rss", SourceType.FILE: "file"}
+FALLBACK = {"firecrawl": "crawl4ai", "crawl4ai": "playwright", "playwright": "crawl4ai", "api": "api", "rss": "rss", "file": "file"}
 RECORD_TYPE = {"rss": RecordType.NEWS_ARTICLE, "api": RecordType.API_ITEM}
-SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml")}
+SNAPSHOT_EXT = {"api": ("json", "application/json"), "rss": ("xml", "application/xml"), "file": ("csv", "text/csv")}
 
 
 def _now() -> datetime:
@@ -56,10 +58,23 @@ class State(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(storage: Storage):
-    connectors = {"firecrawl": FirecrawlConnector(), "crawl4ai": Crawl4AIConnector(),
-                  "playwright": PlaywrightConnector(), "api": ApiConnector(), "rss": RssConnector()}
-    robots, limiter = RobotsCache(), DomainRateLimiter()
+def _observed(item: dict[str, Any], default: datetime) -> datetime:
+    """An imported row may say when its value was true."""
+    try:
+        d = datetime.fromisoformat(str(item["observed_on"]))
+    except (KeyError, ValueError):
+        return default
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def build_graph(storage: Storage, egress: EgressGuard, project_id: UUID | None = None,
+                credentials: dict[str, tuple[str, str]] | None = None):
+    connectors: dict[str, BaseConnector] = {
+                  "crawl4ai": Crawl4AIConnector(egress.url), "playwright": PlaywrightConnector(egress.url),
+                  "api": ApiConnector(egress.url, credentials), "rss": RssConnector(egress.url),
+                  "file": FileConnector(storage, f"imports/{project_id}/")}
+    robots, limiter = RobotsCache(egress.url), DomainRateLimiter()
+    connectors["firecrawl"] = FirecrawlConnector(egress.url, robots.crawl_delay)
 
     def log(state: State, agent: str, msg: str) -> None:
         state["log"].append(f"[{agent}] {msg}")
@@ -68,12 +83,24 @@ def build_graph(storage: Storage):
         jobs: list[Job] = []
         for spec in state["ctx"]["sources"]:
             connector = CONNECTOR_FOR[spec.source_type]
-            if connector == "crawl4ai" and firecrawl_enabled(spec.url):
-                connector = "firecrawl"
             if spec.source_type == SourceType.DYNAMIC_PAGE and not spec.wait_for:
                 spec = spec.model_copy(update={"wait_for": "css:body"})
             outcome = TaskOutcome(source_id=spec.source_id, source_name=spec.name,
                                   status=TaskStatus.PENDING, connector=connector)
+            if spec.extraction_schema is None and connector == "crawl4ai" and llm.llm_config():
+                try:
+                    validate_url(spec.url)
+                    if why := await robots.check(spec.url):
+                        raise PermissionError(why)
+                    probe = await connectors["crawl4ai"].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
+                    schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
+                                                     f"{state['ctx']['objective']}. Extract every item card.")
+                    spec = spec.model_copy(update={"extraction_schema": schema})
+                    outcome.notes.append("extraction schema written by the LLM")
+                except Exception as e:  # never stop the run for an optional feature
+                    outcome.notes.append(f"LLM schema generation failed: {e}")
+            if connector == "crawl4ai" and firecrawl_enabled(spec.url):
+                connector = outcome.connector = "firecrawl"
             log(state, "planner", f"{spec.name}: {spec.source_type.value} -> {connector}")
             jobs.append(Job(spec=spec, outcome=outcome, attempts=0))
         return {"jobs": jobs, "log": state["log"]}
@@ -81,77 +108,61 @@ def build_graph(storage: Storage):
     async def guard(state: State) -> State:
         for job in state["jobs"]:
             spec, out = job["spec"], job["outcome"]
+            if spec.source_type == SourceType.FILE:            # no network: the connector checks who owns the file
+                continue
             try:
                 validate_url(spec.url)
             except UnsafeURLError as e:
                 out.status, out.error = TaskStatus.SKIPPED, f"blocked by SSRF policy: {e}"
                 log(state, "guard", f"BLOCKED {spec.url}: {e}")
                 continue
-            if spec.source_type != SourceType.API and not await robots.can_fetch(spec.url):
-                out.status, out.error = TaskStatus.SKIPPED, "disallowed by robots.txt"
-                log(state, "guard", f"SKIPPED {spec.url}: robots.txt")
+            # An official API is governed by its terms of use, not by robots.txt, but only if declared so.
+            official = spec.source_type == SourceType.API and (spec.extraction_schema or {}).get("official_api") is True
+            if not official and (reason := await robots.check(spec.url)):
+                out.status, out.error = TaskStatus.SKIPPED, reason
+                log(state, "guard", f"SKIPPED {spec.url}: {reason}")
                 continue
             log(state, "guard", f"allowed {spec.url}")
         return {"jobs": state["jobs"], "log": state["log"]}
-
-    async def write_schema(job: Job, objective: str) -> None:
-        """Optional: the LLM writes the schema of a page that has none.
-        It opens the page, so call it only for sources the guard has allowed."""
-        spec, out = job["spec"], job["outcome"]
-        crawl = split_schema(spec.extraction_schema)[1]
-        try:
-            await limiter.wait(spec.url)
-            probe = await connectors[out.connector].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
-            if not probe.ok:
-                raise RuntimeError(probe.error or "fetch failed")
-            schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
-                                             f"{objective}. Extract every item card.")
-            job["spec"] = spec.model_copy(update={
-                "extraction_schema": schema if crawl is None else {**schema, "crawl": crawl}})
-            out.notes.append("extraction schema written by the LLM")
-            if missing := llm.missing_fields(schema):
-                out.notes.append(f"LLM schema has no {' or '.join(missing)} field: check the extraction schema")
-        except Exception as e:  # never stop the run for an optional feature
-            out.notes.append(f"LLM schema generation failed: {e}")
 
     async def allowed_page(job: Job, url: str) -> bool:
         """Pages discovered by a crawl go through the same checks as the registered URL."""
         try:
             validate_url(url)
-            if await robots.can_fetch(url):
-                return True
-            reason = "robots.txt"
+            why = await robots.check(url)
         except UnsafeURLError as e:
-            reason = str(e)
-        job["outcome"].notes.append(f"crawled page dropped: {url} ({reason})")
-        return False
+            why = str(e)
+        if why:
+            job["outcome"].notes.append(f"crawled page dropped: {url} ({why})")
+        return not why
 
     async def collector(state: State) -> State:
         ctx, records = state["ctx"], state["records"]
         sem = asyncio.Semaphore(CONCURRENCY)
 
         async def run(job: Job) -> None:
-            out = job["outcome"]
+            spec, out = job["spec"], job["outcome"]
             async with sem:
-                is_page = out.connector in PAGE_CONNECTORS
-                if job["attempts"] == 0 and is_page and split_schema(job["spec"].extraction_schema)[0] is None \
-                        and llm.llm_config():
-                    await write_schema(job, ctx["objective"])
-                spec = job["spec"]
                 schema = spec.extraction_schema
-                if is_page and out.connector != "firecrawl":
+                if out.connector in ("crawl4ai", "playwright"):
                     schema, crawl = split_schema(schema)
                     if crawl is not None:
                         out.notes.append("crawling needs Firecrawl: only the first page was read")
-                await limiter.wait(spec.url)
+                await limiter.wait(spec.url, robots.crawl_delay(spec.url))
                 out.status, out.started_at = TaskStatus.RUNNING, _now()
                 job["attempts"] += 1
                 res = await connectors[out.connector].fetch(
                     spec.url, extraction_schema=schema, wait_for=spec.wait_for)
                 out.finished_at = _now()
+                if res.ok and (res.status_code or 200) >= 400:      # an error page is not data
+                    res.ok, res.error = False, f"HTTP {res.status_code}"
                 if not res.ok:
                     out.status, out.error = TaskStatus.FAILED, (res.error or "fetch failed")[:500]
                     log(state, "collector", f"{spec.name}: FAILED via {out.connector}")
+                    return
+                if res.final_url and res.final_url != spec.url and (why := await robots.check(res.final_url)):
+                    out.status, out.error = TaskStatus.SKIPPED, f"redirected to {res.final_url}: {why}"
+                    log(state, "collector", f"{spec.name}: result discarded, {out.error}")
                     return
                 base = f"raw/{ctx['execution_id']}/{spec.source_id}"
                 ext, ctype = SNAPSHOT_EXT.get(out.connector, ("html", "text/html"))
@@ -162,13 +173,15 @@ def build_graph(storage: Storage):
                     raw_key = storage.put(f"{base}/snapshot{n}.{ext}", page.html.encode("utf-8"), ctype)
                     shot_key = storage.put(f"{base}/screenshot{n}.png", page.screenshot_png, "image/png") \
                         if page.screenshot_png else None
-                    items = page.items[: ctx["max_items"] - count]
+                    items = page.items if out.connector == "file" else page.items[: ctx["max_items"] - count]
                     count += len(items)
                     for item in items:
                         records.append(ExtractedRecord(
                             execution_id=ctx["execution_id"], project_id=ctx["project_id"],
                             config_version=ctx["config_version"], source_id=spec.source_id,
-                            source_url=page.url if res.pages else spec.url, competitor=spec.competitor,
+                            source_url=page.url if res.pages else spec.url,
+                            competitor=(out.connector == "file" and item.get("competitor")) or spec.competitor,
+                            **({"collected_at": _observed(item, _now())} if out.connector == "file" else {}),
                             record_type=RECORD_TYPE.get(out.connector, RecordType.PRODUCT_OFFER),
                             fields=item, raw_storage_key=raw_key, screenshot_key=shot_key))
                 if res.pages:
@@ -213,6 +226,8 @@ def build_graph(storage: Storage):
                 unique.append(r)
         for c in connectors.values():
             await c.close()
+        for b in dict.fromkeys(egress.blocked):
+            log(state, "guard", f"BLOCKED connection to {b}")
         log(state, "handoff", f"{len(unique)} records handed to processing")
         return {"records": unique, "log": state["log"]}
 
@@ -231,13 +246,14 @@ def build_graph(storage: Storage):
 
 async def run_acquisition_async(sources: list[SourceSpec], *, execution_id: UUID, project_id: UUID,
                                 config_version: int, storage: Storage, objective: str = "",
-                                max_items: int = 200) -> AcquisitionOutput:
-    graph = build_graph(storage)
-    final = await graph.ainvoke({
-        "ctx": {"sources": sources, "execution_id": execution_id, "project_id": project_id,
-                "config_version": config_version, "objective": objective, "max_items": max_items},
-        "jobs": [], "records": [], "log": [],
-    })
+                                max_items: int = 200,
+                                credentials: dict[str, tuple[str, str]] | None = None) -> AcquisitionOutput:
+    async with EgressGuard() as egress:
+        final = await build_graph(storage, egress, project_id, credentials).ainvoke({
+            "ctx": {"sources": sources, "execution_id": execution_id, "project_id": project_id,
+                    "config_version": config_version, "objective": objective, "max_items": max_items},
+            "jobs": [], "records": [], "log": [],
+        })
     return AcquisitionOutput(tasks=[j["outcome"] for j in final["jobs"]],
                              records=final["records"], log=final["log"])
 
@@ -245,3 +261,26 @@ async def run_acquisition_async(sources: list[SourceSpec], *, execution_id: UUID
 def run_acquisition(sources: list[SourceSpec], **kwargs) -> AcquisitionOutput:
     """Synchronous entry point used by the Celery worker."""
     return asyncio.run(run_acquisition_async(sources, **kwargs))
+
+
+def fetch_page(url: str, wait_for: str | None = None) -> str:
+    """One page, under the same rules as a collection. Raises ValueError with the reason if it may not or cannot be read."""
+    async def run() -> str:
+        async with EgressGuard() as egress:
+            try:
+                validate_url(url)
+            except UnsafeURLError as e:
+                raise ValueError(str(e)) from e
+            robots, browser = RobotsCache(egress.url), Crawl4AIConnector(egress.url)
+            if why := await robots.check(url):
+                raise ValueError(why)
+            try:
+                res = await browser.fetch(url, wait_for=wait_for, screenshot=False)
+            finally:
+                await browser.close()
+            if not res.ok or (res.status_code or 200) >= 400:
+                raise ValueError(res.error or f"HTTP {res.status_code}")
+            if res.final_url and res.final_url != url and (why := await robots.check(res.final_url)):
+                raise ValueError(f"redirected to a page that is {why}")
+            return res.html
+    return asyncio.run(run())

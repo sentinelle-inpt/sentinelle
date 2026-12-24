@@ -8,7 +8,7 @@ To collect several pages of a site, add a "crawl" key to the source's extraction
     {"baseSelector": "...", "fields": [...],
      "crawl": {"limit": 5, "include_paths": ["catalogue/page-.*"], "exclude_paths": []}}
 
-Paths are regular expressions. Each page costs 1 credit; FIRECRAWL_MAX_PAGES (default 10) caps `limit`.
+The site is read at its Crawl-delay, or one page per second. Paths are regular expressions. Each page costs 1 credit; FIRECRAWL_MAX_PAGES (default 10) caps `limit`.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import json
 import os
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlparse
 
@@ -47,6 +48,10 @@ def split_schema(schema: dict | None) -> tuple[dict | None, dict | None]:
 class FirecrawlConnector(BaseConnector):
     name = "firecrawl"
 
+    def __init__(self, proxy: str | None = None, crawl_delay: Callable[[str], float] = lambda url: 0.0) -> None:
+        super().__init__(proxy)
+        self._crawl_delay = crawl_delay
+
     async def fetch(self, url, *, extraction_schema=None, wait_for=None, screenshot=True) -> FetchResult:
         css, crawl = split_schema(extraction_schema)
         options: dict[str, Any] = {
@@ -59,7 +64,7 @@ class FirecrawlConnector(BaseConnector):
             options["waitFor"] = wait_for[4:]
         try:
             headers = {"Authorization": f"Bearer {os.environ['FIRECRAWL_API_KEY'].strip()}"}
-            async with httpx.AsyncClient(base_url=API, headers=headers, timeout=90) as api:
+            async with httpx.AsyncClient(base_url=API, headers=headers, timeout=90, proxy=self.proxy, trust_env=False) as api:
                 if crawl is None:
                     data = (await self._call(api, "POST", "/scrape", {"url": url, **options}))["data"]
                     return await self._page(data, css, url)
@@ -81,7 +86,7 @@ class FirecrawlConnector(BaseConnector):
     async def _crawl(self, api: httpx.AsyncClient, url: str, crawl: dict, options: dict) -> list[dict]:
         cap = int(os.getenv("FIRECRAWL_MAX_PAGES") or 10)
         limit = max(1, min(int(crawl.get("limit", cap)), cap))
-        body = {"url": url, "limit": limit, "delay": 1, "scrapeOptions": options}
+        body = {"url": url, "limit": limit, "delay": max(1.0, self._crawl_delay(url)), "scrapeOptions": options}
         if include := crawl.get("include_paths"):
             # the start page must match too, and the wanted pages are often its siblings
             body |= {"includePaths": [f"^{re.escape(urlparse(url).path or '/')}$", *include],
@@ -107,14 +112,15 @@ class FirecrawlConnector(BaseConnector):
 
     async def _page(self, doc: dict, css: dict | None, url: str | None = None) -> FetchResult:
         meta, html = doc.get("metadata") or {}, doc.get("rawHtml") or ""
-        url = url or meta.get("url") or meta.get("sourceURL") or ""
+        final = meta.get("url") or meta.get("sourceURL") or url or ""
+        url = url or final
         status = meta.get("statusCode")
         if status and status >= 400:
             return FetchResult(url=url, ok=False, status_code=status, error=f"HTTP {status} from the site")
         items = JsonCssExtractionStrategy(css).extract(url, html) if css else []
         if isinstance(items, str):
             items = json.loads(items)
-        return FetchResult(url=url, ok=True, status_code=status, html=html, items=items,
+        return FetchResult(url=url, ok=True, status_code=status, html=html, items=items, final_url=final,
                            screenshot_png=await self._screenshot(doc.get("screenshot")))
 
     async def _screenshot(self, link: str | None) -> bytes | None:
@@ -122,7 +128,7 @@ class FirecrawlConnector(BaseConnector):
         if not link:
             return None
         try:
-            async with httpx.AsyncClient(timeout=30) as c:           # no API key sent to the file host
+            async with httpx.AsyncClient(timeout=30, proxy=self.proxy, trust_env=False) as c:   # no API key sent to the file host
                 r = await c.get(link)
             return r.content if r.status_code == 200 else None
         except httpx.HTTPError:
