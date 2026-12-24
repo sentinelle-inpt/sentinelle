@@ -70,15 +70,6 @@ def build_graph(storage: Storage):
                 spec = spec.model_copy(update={"wait_for": "css:body"})
             outcome = TaskOutcome(source_id=spec.source_id, source_name=spec.name,
                                   status=TaskStatus.PENDING, connector=connector)
-            if spec.extraction_schema is None and connector == "crawl4ai" and llm.llm_config():
-                try:
-                    probe = await connectors["crawl4ai"].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
-                    schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
-                                                     f"{state['ctx']['objective']}. Extract every item card.")
-                    spec = spec.model_copy(update={"extraction_schema": schema})
-                    outcome.notes.append("extraction schema written by the LLM")
-                except Exception as e:  # never stop the run for an optional feature
-                    outcome.notes.append(f"LLM schema generation failed: {e}")
             log(state, "planner", f"{spec.name}: {spec.source_type.value} -> {connector}")
             jobs.append(Job(spec=spec, outcome=outcome, attempts=0))
         return {"jobs": jobs, "log": state["log"]}
@@ -99,13 +90,35 @@ def build_graph(storage: Storage):
             log(state, "guard", f"allowed {spec.url}")
         return {"jobs": state["jobs"], "log": state["log"]}
 
+    async def write_schema(job: Job, objective: str) -> None:
+        """Optional: the LLM writes the schema of a page that has none.
+        It opens the page, so call it only for sources the guard has allowed."""
+        spec, out = job["spec"], job["outcome"]
+        try:
+            await limiter.wait(spec.url)
+            probe = await connectors["crawl4ai"].fetch(spec.url, wait_for=spec.wait_for, screenshot=False)
+            if not probe.ok:
+                raise RuntimeError(probe.error or "fetch failed")
+            schema = await asyncio.to_thread(llm.generate_css_schema, probe.html,
+                                             f"{objective}. Extract every item card.")
+            job["spec"] = spec.model_copy(update={"extraction_schema": schema})
+            out.notes.append("extraction schema written by the LLM")
+            if missing := llm.missing_fields(schema):
+                out.notes.append(f"LLM schema has no {' or '.join(missing)} field: check the extraction schema")
+        except Exception as e:  # never stop the run for an optional feature
+            out.notes.append(f"LLM schema generation failed: {e}")
+
     async def collector(state: State) -> State:
         ctx, records = state["ctx"], state["records"]
         sem = asyncio.Semaphore(CONCURRENCY)
 
         async def run(job: Job) -> None:
-            spec, out = job["spec"], job["outcome"]
+            out = job["outcome"]
             async with sem:
+                if job["attempts"] == 0 and job["spec"].extraction_schema is None \
+                        and out.connector == "crawl4ai" and llm.llm_config():
+                    await write_schema(job, ctx["objective"])
+                spec = job["spec"]
                 await limiter.wait(spec.url)
                 out.status, out.started_at = TaskStatus.RUNNING, _now()
                 job["attempts"] += 1
