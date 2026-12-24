@@ -12,7 +12,7 @@ flowchart LR
     API -->|Celery chain| Q[(Redis)]
     Q --> W[Worker]
     subgraph W[Worker · data-engine]
-        A[Acquisition · M3<br/>5-agent LangGraph,<br/>Playwright/Crawl4AI] --> P[Processing · M4<br/>clean, match, dedup]
+        A[Acquisition · M3<br/>5-agent LangGraph,<br/>Firecrawl/Crawl4AI/Playwright] --> P[Processing · M4<br/>clean, match, dedup]
         P --> N[Analytics · M5<br/>comparison, prices,<br/>SWOT, trends]
         N --> R[Reporting · M6<br/>PDF + CSV]
     end
