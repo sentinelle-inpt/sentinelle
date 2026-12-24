@@ -31,7 +31,7 @@ export default function SwotSection({ rows, summary }: { rows: SwotRow[]; summar
                     {r[key].map((i) => (
                       <li key={i.text}>
                         <bdi>{i.text}</bdi>
-                        {i.evidence[0] && <a className="ms-1 text-primary hover:underline" href={i.evidence[0].source_url} target="_blank" rel="noreferrer">{t("common.source")}</a>}
+                        {i.evidence[0] && <a className="ms-1 text-primary underline" href={i.evidence[0].source_url} target="_blank" rel="noreferrer">{t("common.source")}</a>}
                       </li>
                     ))}
                   </ul>

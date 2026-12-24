@@ -78,15 +78,13 @@
     "passwordHint": "8 أحرف على الأقل",
     "submit": "تسجيل الدخول",
     "create": "إنشاء حساب",
-    "toRegister": "ليس لديك حساب؟ سجّل",
-    "toLogin": "لديك حساب؟ سجّل الدخول"
+    "welcome": "مرحبًا بعودتك",
+    "registerTitle": "إنشاء حساب"
   },
   "projects": {
     "new": "مشروع جديد",
-    "subtitle": "لكل مشروع أهدافه ومصادره وعمليات تنفيذه ونتائجه.",
     "empty": "لا توجد مشاريع بعد.",
-    "noDescription": "لا يوجد وصف",
-    "updated": "آخر تحديث {{date}}"
+    "noDescription": "لا يوجد وصف"
   },
   "project": {
     "config": "الإعداد v{{version}}"
@@ -114,7 +112,15 @@
     "about": "حول هذا المشروع",
     "market": "السوق: {{name}}",
     "toRuns": "تشغيل أو متابعة",
-    "toAnalysis": "عرض آخر تحليل"
+    "toAnalysis": "عرض آخر تحليل",
+    "byCompetitor": "السجلات حسب المنافس",
+    "toData": "استكشاف البيانات",
+    "unassigned": "بدون منافس",
+    "collecting": "جمع البيانات جارٍ.",
+    "noRecords": "لا توجد سجلات معالجة لهذا التنفيذ.",
+    "firstOnly": "أول {{shown}} سجل من أصل {{total}}.",
+    "toCheck": "للتحقق",
+    "nothingToCheck": "لا توجد تحذيرات لهذا التنفيذ."
   },
   "config": {
     "current": "الإعداد الحالي",
@@ -741,5 +747,22 @@
     "opinion": "الذكاء الاصطناعي: {{answer}}. {{reason}}",
     "askOpinion": "طلب رأي الذكاء الاصطناعي",
     "noRuns": "لم يعمل أي وكيل على هذا المشروع بعد."
+  },
+  "archive": {
+    "gallery": "عرض المعرض",
+    "grid": "عرض الشبكة",
+    "list": "عرض القائمة",
+    "search": "البحث عن مشروع",
+    "allStatuses": "كل الحالات",
+    "openNamed": "فتح {{name}}",
+    "select": "اختيار {{name}}",
+    "previous": "المشروع السابق",
+    "next": "المشروع التالي",
+    "open": "فتح المشروع",
+    "noMatch": "لا توجد مشاريع مطابقة.",
+    "clear": "مسح عوامل التصفية",
+    "delete": "حذف",
+    "deleteNamed": "حذف {{name}}",
+    "confirmDelete": "هل تريد حذف {{name}} وسجله نهائيًا؟"
   }
 }

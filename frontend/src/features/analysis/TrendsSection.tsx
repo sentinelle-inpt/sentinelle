@@ -23,7 +23,7 @@ export default function TrendsSection({ rows, share, summary }: { rows: TrendRow
                 <XAxis tick={AXIS} type="number" reversed={rtl} unit="%" domain={[0, 100]} />
                 <YAxis type="category" orientation={rtl ? "right" : "left"} dataKey="competitor" width={110} tick={AXIS} />
                 <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} formatter={(v, _n, p) => [`${v}% (${t("trends.articles", { count: (p.payload as Share).mentions })})`, t("trends.shareShort")]} />
-                <Bar dataKey="share_pct" fill="#6366f1" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+                <Bar dataKey="share_pct" fill="var(--chart-1)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer></div>
           ) : <p className="text-sm text-muted-foreground">{t("trends.none")}</p>}

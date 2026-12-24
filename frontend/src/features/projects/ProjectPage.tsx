@@ -32,7 +32,7 @@ export default function ProjectPage() {
       <ErrorBox error={error} />
       {data && (
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{data.project.name}</h1>
+          <h1 className="text-3xl font-semibold sm:text-4xl">{data.project.name}</h1>
           <Badge value={data.project.status} />
           {data.config_version && <span className="text-sm text-muted-foreground">{t("project.config", { version: data.config_version })}</span>}
         </div>
@@ -48,7 +48,7 @@ export default function ProjectPage() {
       </nav>
       <Suspense fallback={<Skeleton className="h-64" />}><Routes>
         <Route index element={<Navigate to={`/projects/${projectId}/overview`} replace />} />
-        <Route path="overview" element={<OverviewTab overview={data} projectId={projectId} />} />
+        <Route path="overview" element={<OverviewTab overview={data} {...shared} />} />
         <Route path="configuration" element={<ConfigTab projectId={projectId} />} />
         <Route path="collection" element={<CollectionTab projectId={projectId} />} />
         <Route path="executions" element={<ExecutionsTab {...shared} />} />

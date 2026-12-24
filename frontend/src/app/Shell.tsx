@@ -11,6 +11,7 @@ import { LANGUAGES } from "../i18n";
 import { cn } from "../lib/cn";
 import { useTheme, type Theme } from "../lib/theme";
 import CommandPalette from "./CommandPalette";
+import Wordmark from "./Wordmark";
 
 const THEMES: [Theme, typeof Sun][] = [["light", Sun], ["dark", Moon], ["system", Monitor]];
 
@@ -61,8 +62,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <>
       <Link to="/" onClick={onNavigate} className="mb-6 flex items-center gap-2.5 px-3 text-lg font-semibold">
-        <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-primary text-sm text-primary-foreground">S</span>
-        Sentinelle
+        <Wordmark />
       </Link>
       <nav aria-label={t("nav.main")} className="space-y-1">
         <NavLink to="/" end className={link} onClick={onNavigate}><House />{t("nav.home")}</NavLink>

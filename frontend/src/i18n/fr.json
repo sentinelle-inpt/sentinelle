@@ -72,15 +72,13 @@
     "passwordHint": "Au moins 8 caractères",
     "submit": "Se connecter",
     "create": "Créer un compte",
-    "toRegister": "Pas de compte ? Inscrivez-vous",
-    "toLogin": "Déjà inscrit ? Connectez-vous"
+    "welcome": "Bon retour",
+    "registerTitle": "Créer un compte"
   },
   "projects": {
     "new": "Nouveau projet",
-    "subtitle": "Chaque projet a ses objectifs, ses sources, ses exécutions et ses résultats.",
     "empty": "Aucun projet pour le moment.",
-    "noDescription": "Aucune description",
-    "updated": "Mis à jour le {{date}}"
+    "noDescription": "Aucune description"
   },
   "project": {
     "config": "configuration v{{version}}"
@@ -108,7 +106,15 @@
     "about": "À propos de ce projet",
     "market": "Marché : {{name}}",
     "toRuns": "Lancer ou suivre",
-    "toAnalysis": "Voir la dernière analyse"
+    "toAnalysis": "Voir la dernière analyse",
+    "byCompetitor": "Données par concurrent",
+    "toData": "Explorer les données",
+    "unassigned": "Sans concurrent",
+    "collecting": "La collecte est en cours.",
+    "noRecords": "Aucune donnée traitée pour cette exécution.",
+    "firstOnly": "{{shown}} premières données sur {{total}}.",
+    "toCheck": "À vérifier",
+    "nothingToCheck": "Aucun avertissement pour cette exécution."
   },
   "config": {
     "current": "Configuration actuelle",
@@ -732,5 +738,22 @@
     "opinion": "IA : {{answer}}. {{reason}}",
     "askOpinion": "Demander l'avis de l'IA",
     "noRuns": "Aucun agent n'a encore travaillé sur ce projet."
+  },
+  "archive": {
+    "gallery": "Vue galerie",
+    "grid": "Vue grille",
+    "list": "Vue liste",
+    "search": "Rechercher un projet",
+    "allStatuses": "Tous les statuts",
+    "openNamed": "Ouvrir {{name}}",
+    "select": "Sélectionner {{name}}",
+    "previous": "Projet précédent",
+    "next": "Projet suivant",
+    "open": "Ouvrir le projet",
+    "noMatch": "Aucun projet ne correspond.",
+    "clear": "Effacer les filtres",
+    "delete": "Supprimer",
+    "deleteNamed": "Supprimer {{name}}",
+    "confirmDelete": "Supprimer définitivement {{name}} et son historique ?"
   }
 }

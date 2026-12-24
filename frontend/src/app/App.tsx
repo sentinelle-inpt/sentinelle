@@ -2,13 +2,14 @@
 import { lazy, Suspense } from "react";
 import { Direction } from "radix-ui";
 import { useTranslation } from "react-i18next";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { token } from "../api/client";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { currentLanguage } from "../i18n";
 import Shell from "./Shell";
 
 const LoginPage = lazy(() => import("../features/auth/LoginPage"));
+const Landing = lazy(() => import("./Landing"));
 const HomePage = lazy(() => import("../features/home/HomePage"));
 const ProjectsPage = lazy(() => import("../features/projects/ProjectsPage"));
 const ProjectPage = lazy(() => import("../features/projects/ProjectPage"));
@@ -17,7 +18,9 @@ const PlanPage = lazy(() => import("../features/plan/PlanPage"));
 const WizardPage = lazy(() => import("../features/wizard/WizardPage"));
 
 function RequireAuth() {
-  return token.get() ? <Outlet /> : <Navigate to="/login" replace />;
+  const { pathname } = useLocation();
+  if (token.get()) return <Outlet />;
+  return pathname === "/" ? <Landing /> : <Navigate to="/login" replace />;     // visitors see the public page
 }
 
 export default function App() {
@@ -27,7 +30,8 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={null}>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
+            <Route path="/login" element={<LoginPage key="login" />} />
+            <Route path="/register" element={<LoginPage key="register" register />} />
             <Route element={<RequireAuth />}>
               <Route element={<Shell />}>
                 <Route path="/" element={<HomePage />} />

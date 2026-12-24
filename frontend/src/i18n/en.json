@@ -70,15 +70,13 @@
     "passwordHint": "At least 8 characters",
     "submit": "Log in",
     "create": "Create account",
-    "toRegister": "No account? Register",
-    "toLogin": "Already registered? Log in"
+    "welcome": "Welcome back",
+    "registerTitle": "Create an account"
   },
   "projects": {
     "new": "New project",
-    "subtitle": "Each project has its own objectives, sources, runs and results.",
     "empty": "No projects yet.",
-    "noDescription": "No description",
-    "updated": "Updated {{date}}"
+    "noDescription": "No description"
   },
   "project": {
     "config": "configuration v{{version}}"
@@ -106,7 +104,15 @@
     "about": "About this project",
     "market": "Market: {{name}}",
     "toRuns": "Run or monitor",
-    "toAnalysis": "See the latest analysis"
+    "toAnalysis": "See the latest analysis",
+    "byCompetitor": "Records by competitor",
+    "toData": "Explore the data",
+    "unassigned": "No competitor",
+    "collecting": "Collection is in progress.",
+    "noRecords": "No processed records for this run.",
+    "firstOnly": "First {{shown}} records out of {{total}}.",
+    "toCheck": "To check",
+    "nothingToCheck": "No warnings for this run."
   },
   "config": {
     "current": "Current configuration",
@@ -729,5 +735,22 @@
     "opinion": "AI: {{answer}}. {{reason}}",
     "askOpinion": "Ask the AI for an opinion",
     "noRuns": "No agent has worked on this project yet."
+  },
+  "archive": {
+    "gallery": "Gallery view",
+    "grid": "Grid view",
+    "list": "List view",
+    "search": "Search projects",
+    "allStatuses": "All statuses",
+    "openNamed": "Open {{name}}",
+    "select": "Select {{name}}",
+    "previous": "Previous project",
+    "next": "Next project",
+    "open": "Open project",
+    "noMatch": "No matching projects.",
+    "clear": "Clear filters",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{name}}",
+    "confirmDelete": "Permanently delete {{name}} and its history?"
   }
 }
