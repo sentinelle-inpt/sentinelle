@@ -1,0 +1,9 @@
+# Secrets and personal data never enter the image.
+.env*
+**/.env*
+data
+docker/seed
+node_modules
+.next
+.git
+*.tsbuildinfo

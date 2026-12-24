@@ -1,0 +1,60 @@
+# Start: docker compose up -d --build   (from this folder)
+name: competitor-app
+
+services:
+  app: # web interface, scraping (Firecrawl) and extraction (Gemini)
+    build: { context: .., dockerfile: docker/Dockerfile }
+    image: competitor-app:1.0
+    env_file: [{ path: ../.env.local, required: false }] # the API keys, given at start and never stored in the image
+    volumes: [app-data:/data, ./seed:/seed:ro]
+    ports: ["127.0.0.1:3100:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  pipeline: # copies raw pages to MinIO, then loads clean data into Postgres
+    image: competitor-app:1.0
+    command: ["node", "pipeline/run.ts"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      MINIO_ENDPOINT: minio
+      MINIO_USER: ${MINIO_USER}
+      MINIO_PASSWORD: ${MINIO_PASSWORD}
+      EVERY_SECONDS: "60"
+    volumes: [app-data:/data]
+    depends_on:
+      app: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      minio: { condition: service_started }
+    restart: unless-stopped
+
+  postgres: # clean, structured data
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: "${POSTGRES_USER}", POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: "${POSTGRES_DB}" }
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  minio: # raw pages, exactly as they were scraped
+    # MinIO no longer publishes its own image. Chainguard builds it from the source code.
+    image: ${MINIO_IMAGE}
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment: { MINIO_ROOT_USER: "${MINIO_USER}", MINIO_ROOT_PASSWORD: "${MINIO_PASSWORD}" }
+    volumes: [minio-data:/data]
+    ports: ["127.0.0.1:9101:9001"]
+    restart: unless-stopped
+
+  adminer: # to look at Postgres in the browser
+    image: adminer:6.3.2
+    environment: { ADMINER_DEFAULT_SERVER: postgres }
+    ports: ["127.0.0.1:8181:8080"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+
+volumes: { app-data: {}, postgres-data: {}, minio-data: {} }
